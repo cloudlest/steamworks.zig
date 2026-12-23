@@ -171,7 +171,7 @@ const MockState = struct {
     fn getISteamScreenshots(_: *raw.ISteamClient, _: raw.HSteamUser, _: raw.HSteamPipe, _: ?[*:0]const u8) callconv(.c) ?*raw.ISteamScreenshots {
         return @ptrCast(&dummy_screenshots);
     }
-    fn getISteamTimeline(_: *raw.ISteamClient, _: raw.HSteamUser, _: raw.HSteamPipe, _: ?[*:0]const u8) callconv(.c) ?*raw.ISteamTimeline {
+    fn getTimeline() callconv(.c) ?*raw.ISteamTimeline {
         return @ptrCast(&dummy_timeline);
     }
     fn getISteamRemotePlay(_: *raw.ISteamClient, _: raw.HSteamUser, _: raw.HSteamPipe, _: ?[*:0]const u8) callconv(.c) ?*raw.ISteamRemotePlay {
@@ -337,8 +337,8 @@ const MockState = struct {
     fn utilsCountry(_: *raw.ISteamUtils) callconv(.c) ?[*:0]const u8 {
         return "DE";
     }
-    fn utilsSteamDeck(_: *raw.ISteamUtils) callconv(.c) bool {
-        return true;
+    fn utilsSteamHardware(_: *raw.ISteamUtils) callconv(.c) raw.ESteamHardwareType {
+        return .k_ESteamHardwareTypeSteamDeck;
     }
     fn utilsShowText(
         _: *raw.ISteamUtils,
@@ -405,7 +405,7 @@ const MockState = struct {
     }
     fn nsInfo(_: *raw.ISteamNetworkingSockets, _: raw.HSteamNetConnection, out: ?*raw.SteamNetConnectionInfo_t) callconv(.c) bool {
         out.?.* = std.mem.zeroes(raw.SteamNetConnectionInfo_t);
-        out.?.m_eState = 3;
+        out.?.m_eState = .k_ESteamNetworkingConnectionState_Connected;
         return true;
     }
     fn nuInitRelay(_: *raw.ISteamNetworkingUtils) callconv(.c) void {}
@@ -444,7 +444,7 @@ const MockState = struct {
         return 3;
     }
     fn inputAnalogData(_: *raw.ISteamInput, _: raw.InputHandle_t, _: raw.InputAnalogActionHandle_t) callconv(.c) raw.InputAnalogActionData_t {
-        return .{ .eMode = 1, .x = 0.5, .y = -0.25, .bActive = true };
+        return .{ .eMode = .k_EInputSourceMode_AbsoluteMouse, .x = 0.5, .y = -0.25, .bActive = true };
     }
 
     // UGC mocks.
@@ -457,10 +457,10 @@ const MockState = struct {
     fn ugcReleaseQuery(_: *raw.ISteamUGC, _: raw.UGCQueryHandle_t) callconv(.c) bool {
         return true;
     }
-    fn ugcNumSubscribed(_: *raw.ISteamUGC) callconv(.c) raw.uint32 {
+    fn ugcNumSubscribed(_: *raw.ISteamUGC, _: bool) callconv(.c) raw.uint32 {
         return 2;
     }
-    fn ugcGetSubscribed(_: *raw.ISteamUGC, out: ?*raw.PublishedFileId_t, max: raw.uint32) callconv(.c) raw.uint32 {
+    fn ugcGetSubscribed(_: *raw.ISteamUGC, out: ?*raw.PublishedFileId_t, max: raw.uint32, _: bool) callconv(.c) raw.uint32 {
         const ptr: [*]raw.PublishedFileId_t = @ptrCast(out.?);
         const count = @min(max, 2);
         if (count >= 1) ptr[0] = 9001;
@@ -549,8 +549,9 @@ const MockState = struct {
             .SteamGameServer_Shutdown = &gsShutdown,
             .SteamGameServer_GetHSteamPipe = &gsGetPipe,
             .SteamGameServer_GetHSteamUser = &gsGetUser,
-            .SteamAPI_SteamNetworkingSockets_SteamAPI_v012 = &getNetSockets,
+            .SteamAPI_SteamNetworkingSockets_SteamAPI_v013 = &getNetSockets,
             .SteamAPI_SteamNetworkingUtils_SteamAPI_v004 = &getNetUtils,
+            .SteamAPI_SteamTimeline_v004 = &getTimeline,
             .SteamAPI_ISteamClient_SetWarningMessageHook = &setWarningHook,
             .SteamAPI_ISteamClient_GetISteamUser = &getISteamUser,
             .SteamAPI_ISteamClient_GetISteamFriends = &getISteamFriends,
@@ -562,7 +563,6 @@ const MockState = struct {
             .SteamAPI_ISteamClient_GetISteamInput = &getISteamInput,
             .SteamAPI_ISteamClient_GetISteamUGC = &getISteamUGC,
             .SteamAPI_ISteamClient_GetISteamScreenshots = &getISteamScreenshots,
-            .SteamAPI_ISteamClient_GetISteamTimeline = &getISteamTimeline,
             .SteamAPI_ISteamClient_GetISteamRemotePlay = &getISteamRemotePlay,
             .SteamAPI_ISteamClient_GetISteamInventory = &getISteamInventory,
             .SteamAPI_ISteamUser_BLoggedOn = &userLoggedOn,
@@ -599,7 +599,7 @@ const MockState = struct {
             .SteamAPI_ISteamRemoteStorage_GetFileNameAndSize = &rsNameAndSize,
             .SteamAPI_ISteamUtils_GetAppID = &utilsAppId,
             .SteamAPI_ISteamUtils_GetIPCountry = &utilsCountry,
-            .SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck = &utilsSteamDeck,
+            .SteamAPI_ISteamUtils_IsRunningOnSteamHardware = &utilsSteamHardware,
             .SteamAPI_ISteamUtils_ShowGamepadTextInput = &utilsShowText,
             .SteamAPI_ISteamUtils_GetEnteredGamepadTextLength = &utilsTextLen,
             .SteamAPI_ISteamUtils_GetEnteredGamepadTextInput = &utilsTextInput,
@@ -833,7 +833,7 @@ test "Tier 1 interfaces: User, Friends, UserStats, Apps, RemoteStorage, Utils" {
     const utils = client.utils();
     try std.testing.expectEqual(@as(u32, 480), utils.getAppId().toInt());
     try std.testing.expectEqualStrings("DE", utils.getIpCountry());
-    try std.testing.expect(utils.isSteamRunningOnSteamDeck());
+    try std.testing.expectEqual(raw.ESteamHardwareType.k_ESteamHardwareTypeSteamDeck, utils.isRunningOnSteamHardware());
     try utils.showGamepadTextInput(.k_EGamepadTextInputModeNormal, .k_EGamepadTextInputLineModeSingleLine, "Enter name", 64, null);
 
     var text_buf: [32]u8 = undefined;
@@ -879,7 +879,7 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
     try sockets.acceptConnection(conn);
     const msg_num = try sockets.sendMessageToConnection(conn, "ping", 0);
     try std.testing.expectEqual(@as(i64, 999), msg_num);
-    try std.testing.expectEqual(@as(c_int, 3), (try sockets.getConnectionInfo(conn)).m_eState);
+    try std.testing.expectEqual(raw.ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected, (try sockets.getConnectionInfo(conn)).m_eState);
     try sockets.closeConnection(conn, 0, "done", false);
     try sockets.closeListenSocket(listen);
 
@@ -1041,7 +1041,7 @@ test "Full-coverage API surface across all 15 interfaces" {
             info.?.* = std.mem.zeroes(raw.SteamNetworkingFakeIPResult_t);
             info.?.m_eResult = .k_EResultOK;
             info.?.m_unIP = 0xA9FE0102;
-            info.?.m_identity.m_eType = 16;
+            info.?.m_identity.m_eType = .k_ESteamNetworkingIdentityType_SteamID;
             info.?.m_identity.m_cbSize = 8;
         }
         fn getAuthStatus(_: *raw.ISteamNetworkingSockets, details: ?*raw.SteamNetAuthenticationStatus_t) callconv(.c) raw.ESteamNetworkingAvailability {
@@ -1051,7 +1051,7 @@ test "Full-coverage API surface across all 15 interfaces" {
         }
         fn getIdentity(_: *raw.ISteamNetworkingSockets, id: ?*raw.SteamNetworkingIdentity) callconv(.c) bool {
             id.?.* = std.mem.zeroes(raw.SteamNetworkingIdentity);
-            id.?.m_eType = 16;
+            id.?.m_eType = .k_ESteamNetworkingIdentityType_SteamID;
             id.?.m_cbSize = 8;
             return true;
         }

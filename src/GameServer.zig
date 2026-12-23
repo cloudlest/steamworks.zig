@@ -136,14 +136,14 @@ pub const GameServer = struct {
 
     pub fn getNetworkingSockets(self: *const GameServer) ?NetworkingSockets {
         const active = self.backend();
-        const get_fn = active.vtable.SteamAPI_SteamNetworkingSockets_SteamAPI_v012 orelse return null;
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingSockets.gameserver_accessor_name) orelse return null;
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }
 
     pub fn getNetworkingUtils(self: *const GameServer) ?NetworkingUtils {
         const active = self.backend();
-        const get_fn = active.vtable.SteamAPI_SteamNetworkingUtils_SteamAPI_v004 orelse return null;
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingUtils.global_accessor_name) orelse return null;
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }

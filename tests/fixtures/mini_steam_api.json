@@ -1375,6 +1375,186 @@
           "value": "3"
         }
       ]
+    },
+    {
+      "enumname": "ESteamNetworkingIdentityType",
+      "values": [
+        {
+          "name": "k_ESteamNetworkingIdentityType_Invalid",
+          "value": "0"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_SteamID",
+          "value": "16"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_XboxPairwiseID",
+          "value": "17"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_SonyPSN",
+          "value": "18"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_IPAddress",
+          "value": "1"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_GenericString",
+          "value": "2"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_GenericBytes",
+          "value": "3"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType_UnknownType",
+          "value": "4"
+        },
+        {
+          "name": "k_ESteamNetworkingIdentityType__Force32bit",
+          "value": "2147483647"
+        }
+      ]
+    },
+    {
+      "enumname": "ESteamNetworkingConnectionState",
+      "values": [
+        {
+          "name": "k_ESteamNetworkingConnectionState_None",
+          "value": "0"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_Connecting",
+          "value": "1"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_FindingRoute",
+          "value": "2"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_Connected",
+          "value": "3"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_ClosedByPeer",
+          "value": "4"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_ProblemDetectedLocally",
+          "value": "5"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_FinWait",
+          "value": "-1"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_Linger",
+          "value": "-2"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState_Dead",
+          "value": "-3"
+        },
+        {
+          "name": "k_ESteamNetworkingConnectionState__Force32Bit",
+          "value": "2147483647"
+        }
+      ]
+    },
+    {
+      "enumname": "ESteamHardwareType",
+      "values": [
+        {
+          "name": "k_ESteamHardwareTypeNone",
+          "value": "0"
+        },
+        {
+          "name": "k_ESteamHardwareTypeSteamDeck",
+          "value": "1"
+        },
+        {
+          "name": "k_ESteamHardwareTypeSteamMachine",
+          "value": "2"
+        },
+        {
+          "name": "k_ESteamHardwareTypeSteamFrame",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "enumname": "EInputSourceMode",
+      "values": [
+        {
+          "name": "k_EInputSourceMode_None",
+          "value": "0"
+        },
+        {
+          "name": "k_EInputSourceMode_Dpad",
+          "value": "1"
+        },
+        {
+          "name": "k_EInputSourceMode_Buttons",
+          "value": "2"
+        },
+        {
+          "name": "k_EInputSourceMode_FourButtons",
+          "value": "3"
+        },
+        {
+          "name": "k_EInputSourceMode_AbsoluteMouse",
+          "value": "4"
+        },
+        {
+          "name": "k_EInputSourceMode_RelativeMouse",
+          "value": "5"
+        },
+        {
+          "name": "k_EInputSourceMode_JoystickMove",
+          "value": "6"
+        },
+        {
+          "name": "k_EInputSourceMode_JoystickMouse",
+          "value": "7"
+        },
+        {
+          "name": "k_EInputSourceMode_JoystickCamera",
+          "value": "8"
+        },
+        {
+          "name": "k_EInputSourceMode_ScrollWheel",
+          "value": "9"
+        },
+        {
+          "name": "k_EInputSourceMode_Trigger",
+          "value": "10"
+        },
+        {
+          "name": "k_EInputSourceMode_TouchMenu",
+          "value": "11"
+        },
+        {
+          "name": "k_EInputSourceMode_MouseJoystick",
+          "value": "12"
+        },
+        {
+          "name": "k_EInputSourceMode_MouseRegion",
+          "value": "13"
+        },
+        {
+          "name": "k_EInputSourceMode_RadialMenu",
+          "value": "14"
+        },
+        {
+          "name": "k_EInputSourceMode_SingleButton",
+          "value": "15"
+        },
+        {
+          "name": "k_EInputSourceMode_Switches",
+          "value": "16"
+        }
+      ]
     }
   ],
   "structs": [
@@ -1488,15 +1668,15 @@
       "fields": [
         {
           "fieldname": "m_eType",
-          "fieldtype": "int"
+          "fieldtype": "ESteamNetworkingIdentityType"
         },
         {
           "fieldname": "m_cbSize",
           "fieldtype": "int"
         },
         {
-          "fieldname": "m_steamID64",
-          "fieldtype": "uint64"
+          "fieldname": "m_szUnknownRawString",
+          "fieldtype": "char [128]"
         }
       ]
     },
@@ -1545,6 +1725,14 @@
           "fieldtype": "int64"
         },
         {
+          "fieldname": "m_pfnFreeData",
+          "fieldtype": "void (*)(SteamNetworkingMessage_t *)"
+        },
+        {
+          "fieldname": "m_pfnRelease",
+          "fieldtype": "void (*)(SteamNetworkingMessage_t *)"
+        },
+        {
           "fieldname": "m_nChannel",
           "fieldtype": "int"
         },
@@ -1558,6 +1746,10 @@
         },
         {
           "fieldname": "m_idxLane",
+          "fieldtype": "uint16"
+        },
+        {
+          "fieldname": "_pad1__",
           "fieldtype": "uint16"
         }
       ]
@@ -1583,7 +1775,7 @@
         },
         {
           "fieldname": "m_eState",
-          "fieldtype": "int"
+          "fieldtype": "ESteamNetworkingConnectionState"
         }
       ]
     },
@@ -1744,7 +1936,7 @@
       "fields": [
         {
           "fieldname": "eMode",
-          "fieldtype": "int"
+          "fieldtype": "EInputSourceMode"
         },
         {
           "fieldname": "x",
@@ -2363,7 +2555,7 @@
   "interfaces": [
     {
       "classname": "ISteamClient",
-      "version_string": "SteamClient021",
+      "version_string": "SteamClient023",
       "methods": [
         {
           "methodname": "SetWarningMessageHook",
@@ -2547,25 +2739,6 @@
           "methodname": "GetISteamScreenshots",
           "methodname_flat": "SteamAPI_ISteamClient_GetISteamScreenshots",
           "returntype": "ISteamScreenshots *",
-          "params": [
-            {
-              "paramname": "hSteamUser",
-              "paramtype": "HSteamUser"
-            },
-            {
-              "paramname": "hSteamPipe",
-              "paramtype": "HSteamPipe"
-            },
-            {
-              "paramname": "pchVersion",
-              "paramtype": "const char *"
-            }
-          ]
-        },
-        {
-          "methodname": "GetISteamTimeline",
-          "methodname_flat": "SteamAPI_ISteamClient_GetISteamTimeline",
-          "returntype": "ISteamTimeline *",
           "params": [
             {
               "paramname": "hSteamUser",
@@ -4547,7 +4720,7 @@
     },
     {
       "classname": "ISteamUtils",
-      "version_string": "SteamUtils010",
+      "version_string": "SteamUtils011",
       "methods": [
         {
           "methodname": "GetSecondsSinceAppActive",
@@ -4674,9 +4847,9 @@
           "params": []
         },
         {
-          "methodname": "IsSteamRunningOnSteamDeck",
-          "methodname_flat": "SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck",
-          "returntype": "bool",
+          "methodname": "IsRunningOnSteamHardware",
+          "methodname_flat": "SteamAPI_ISteamUtils_IsRunningOnSteamHardware",
+          "returntype": "ESteamHardwareType",
           "params": []
         },
         {
@@ -4846,6 +5019,18 @@
               "paramtype": "ESteamIPv6ConnectivityProtocol"
             }
           ]
+        }
+      ],
+      "accessors": [
+        {
+          "kind": "user",
+          "name": "SteamUtils",
+          "name_flat": "SteamAPI_SteamUtils_v011"
+        },
+        {
+          "kind": "gameserver",
+          "name": "SteamGameServerUtils",
+          "name_flat": "SteamAPI_SteamGameServerUtils_v011"
         }
       ]
     },
@@ -5382,7 +5567,7 @@
     },
     {
       "classname": "ISteamNetworkingSockets",
-      "version_string": "SteamNetworkingSockets012",
+      "version_string": "SteamNetworkingSockets013",
       "methods": [
         {
           "methodname": "CreateListenSocketIP",
@@ -5868,6 +6053,18 @@
             }
           ]
         }
+      ],
+      "accessors": [
+        {
+          "kind": "user",
+          "name": "SteamNetworkingSockets_SteamAPI",
+          "name_flat": "SteamAPI_SteamNetworkingSockets_SteamAPI_v013"
+        },
+        {
+          "kind": "gameserver",
+          "name": "SteamGameServerNetworkingSockets_SteamAPI",
+          "name_flat": "SteamAPI_SteamGameServerNetworkingSockets_SteamAPI_v013"
+        }
       ]
     },
     {
@@ -6104,6 +6301,13 @@
               "paramtype": "uint32"
             }
           ]
+        }
+      ],
+      "accessors": [
+        {
+          "kind": "global",
+          "name": "SteamNetworkingUtils_SteamAPI",
+          "name_flat": "SteamAPI_SteamNetworkingUtils_SteamAPI_v004"
         }
       ]
     },
@@ -6382,7 +6586,7 @@
             },
             {
               "paramname": "nGainDB",
-              "paramtype": "int8"
+              "paramtype": "char"
             },
             {
               "paramname": "nOtherIntensity",
@@ -6390,7 +6594,7 @@
             },
             {
               "paramname": "nOtherGainDB",
-              "paramtype": "int8"
+              "paramtype": "char"
             }
           ]
         },
@@ -7014,7 +7218,12 @@
           "methodname": "GetNumSubscribedItems",
           "methodname_flat": "SteamAPI_ISteamUGC_GetNumSubscribedItems",
           "returntype": "uint32",
-          "params": []
+          "params": [
+            {
+              "paramname": "bIncludeLocallyDisabled",
+              "paramtype": "bool"
+            }
+          ]
         },
         {
           "methodname": "GetSubscribedItems",
@@ -7028,6 +7237,10 @@
             {
               "paramname": "cMaxEntries",
               "paramtype": "uint32"
+            },
+            {
+              "paramname": "bIncludeLocallyDisabled",
+              "paramtype": "bool"
             }
           ]
         },
@@ -7257,7 +7470,7 @@
     },
     {
       "classname": "ISteamTimeline",
-      "version_string": "STEAMTIMELINE_INTERFACE_VERSION004",
+      "version_string": "STEAMTIMELINE_INTERFACE_V004",
       "methods": [
         {
           "methodname": "SetTimelineTooltip",
@@ -7536,6 +7749,13 @@
               "paramtype": "TimelineEventHandle_t"
             }
           ]
+        }
+      ],
+      "accessors": [
+        {
+          "kind": "user",
+          "name": "SteamTimeline",
+          "name_flat": "SteamAPI_SteamTimeline_v004"
         }
       ]
     },

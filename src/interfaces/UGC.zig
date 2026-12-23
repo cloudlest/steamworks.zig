@@ -307,7 +307,7 @@ pub const UGC = struct {
 
     pub fn getNumSubscribedItems(self: UGC) u32 {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_GetNumSubscribedItems orelse return 0;
-        return func(self.raw);
+        return func(self.raw, false);
     }
 
     /// Writes subscribed Workshop item IDs into caller-owned out_buf and returns the populated slice.
@@ -315,7 +315,7 @@ pub const UGC = struct {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_GetSubscribedItems orelse return error.NotAvailable;
         if (out_buf.len == 0) return out_buf[0..0];
         const raw_ptr: *raw.PublishedFileId_t = @ptrCast(out_buf.ptr);
-        const count = func(self.raw, raw_ptr, @intCast(out_buf.len));
+        const count = func(self.raw, raw_ptr, @intCast(out_buf.len), false);
         return out_buf[0..@min(@as(usize, count), out_buf.len)];
     }
 

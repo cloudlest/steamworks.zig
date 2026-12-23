@@ -152,7 +152,8 @@ pub const Input = struct {
         other_gain_db: i8,
     ) void {
         const func = self.backend.vtable.SteamAPI_ISteamInput_TriggerSimpleHapticEvent orelse return;
-        func(self.raw, controller.toInt(), location, intensity, gain_db, other_intensity, other_gain_db);
+        // Steamworks declares nGainDB/nOtherGainDB as C `char` (two's-complement dB delta).
+        func(self.raw, controller.toInt(), location, intensity, @bitCast(gain_db), other_intensity, @bitCast(other_gain_db));
     }
 
     pub fn setLedColor(

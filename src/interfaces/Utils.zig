@@ -119,8 +119,8 @@ pub const Utils = struct {
         return func(self.raw);
     }
 
-    pub fn isSteamRunningOnSteamDeck(self: Utils) bool {
-        const func = self.backend.vtable.SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck orelse return false;
+    pub fn isRunningOnSteamHardware(self: Utils) raw.ESteamHardwareType {
+        const func = self.backend.vtable.SteamAPI_ISteamUtils_IsRunningOnSteamHardware orelse return .k_ESteamHardwareTypeNone;
         return func(self.raw);
     }
 

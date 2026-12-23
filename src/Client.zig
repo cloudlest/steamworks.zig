@@ -266,7 +266,7 @@ pub const Client = struct {
 
     pub fn getNetworkingSockets(self: *const Client) ?NetworkingSockets {
         const active = self.backend();
-        const get_fn = active.vtable.SteamAPI_SteamNetworkingSockets_SteamAPI_v012 orelse return null;
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingSockets.user_accessor_name) orelse return null;
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }
@@ -277,7 +277,7 @@ pub const Client = struct {
 
     pub fn getNetworkingUtils(self: *const Client) ?NetworkingUtils {
         const active = self.backend();
-        const get_fn = active.vtable.SteamAPI_SteamNetworkingUtils_SteamAPI_v004 orelse return null;
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingUtils.global_accessor_name) orelse return null;
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }
@@ -336,13 +336,8 @@ pub const Client = struct {
 
     pub fn getTimeline(self: *const Client) ?Timeline {
         const active = self.backend();
-        const get_fn = active.vtable.SteamAPI_ISteamClient_GetISteamTimeline orelse return null;
-        const ptr = get_fn(
-            self.steam_client,
-            self.user_handle.toInt(),
-            self.pipe.toInt(),
-            raw.ISteamTimeline.interface_version.ptr,
-        ) orelse return null;
+        const get_fn = @field(active.vtable, raw.ISteamTimeline.user_accessor_name) orelse return null;
+        const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }
 

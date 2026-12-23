@@ -52,10 +52,10 @@ test "pack(1) networking structs have tight 1-byte layout" {
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(raw.SteamNetworkingIPAddr, "m_ipv6"));
     try std.testing.expectEqual(@as(usize, 16), @offsetOf(raw.SteamNetworkingIPAddr, "m_port"));
 
-    try std.testing.expectEqual(@as(usize, 16), @sizeOf(raw.SteamNetworkingIdentity));
+    try std.testing.expectEqual(@as(usize, 136), @sizeOf(raw.SteamNetworkingIdentity));
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(raw.SteamNetworkingIdentity, "m_eType"));
     try std.testing.expectEqual(@as(usize, 4), @offsetOf(raw.SteamNetworkingIdentity, "m_cbSize"));
-    try std.testing.expectEqual(@as(usize, 8), @offsetOf(raw.SteamNetworkingIdentity, "m_steamID64"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(raw.SteamNetworkingIdentity, "m_szUnknownRawString"));
 
     try std.testing.expectEqual(@as(usize, 20), @sizeOf(raw.SteamIPAddress_t));
     try std.testing.expectEqual(@as(usize, 0), @offsetOf(raw.SteamIPAddress_t, "m_rgubIPv6"));
