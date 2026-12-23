@@ -1240,6 +1240,117 @@ test "All public methods across all 15 interface wrappers compile cleanly" {
     try std.testing.expect(total_methods >= 380);
 }
 
+test "boundary checks reject impossible payloads and preserve async read compatibility" {
+    const Mocks = struct {
+        fn zeroGamepadTextLength(_: *raw.ISteamUtils) callconv(.c) u32 {
+            return 0;
+        }
+
+        fn oversizedImage(_: *raw.ISteamUtils, _: c_int, width: ?*u32, height: ?*u32) callconv(.c) bool {
+            width.?.* = std.math.maxInt(u32);
+            height.?.* = 2;
+            return true;
+        }
+
+        fn oversizedResultProperty(
+            _: *raw.ISteamInventory,
+            _: raw.SteamInventoryResult_t,
+            _: u32,
+            _: ?[*:0]const u8,
+            _: ?[*:0]u8,
+            size: ?*u32,
+        ) callconv(.c) bool {
+            size.?.* = 64;
+            return true;
+        }
+
+        fn oversizedDefinitionProperty(
+            _: *raw.ISteamInventory,
+            _: raw.SteamItemDef_t,
+            _: ?[*:0]const u8,
+            _: ?[*:0]u8,
+            size: ?*u32,
+        ) callconv(.c) bool {
+            size.?.* = 64;
+            return true;
+        }
+
+        fn readAsyncComplete(
+            _: *raw.ISteamRemoteStorage,
+            call: raw.SteamAPICall_t,
+            buffer: ?*anyopaque,
+            count: u32,
+        ) callconv(.c) bool {
+            if (call != 77 or count != 3 or buffer == null) return false;
+            @memcpy(@as([*]u8, @ptrCast(buffer.?))[0..3], "abc");
+            return true;
+        }
+    };
+
+    MockState.reset();
+    var vtable = MockState.backend().vtable;
+    vtable.SteamAPI_ISteamUtils_GetEnteredGamepadTextLength = &Mocks.zeroGamepadTextLength;
+    vtable.SteamAPI_ISteamUtils_GetImageSize = &Mocks.oversizedImage;
+    vtable.SteamAPI_ISteamInventory_GetResultItemProperty = &Mocks.oversizedResultProperty;
+    vtable.SteamAPI_ISteamInventory_GetItemDefinitionProperty = &Mocks.oversizedDefinitionProperty;
+    vtable.SteamAPI_ISteamRemoteStorage_FileReadAsyncComplete = &Mocks.readAsyncComplete;
+
+    const backend = steam.Backend.fromVTable(vtable);
+    var client = try steam.Client.init(.{ .backend = &backend });
+    defer client.deinit();
+
+    var empty_text: [0]u8 = .{};
+    try std.testing.expectEqualSlices(u8, &.{}, try client.utils().getEnteredGamepadTextInput(&empty_text));
+    try std.testing.expectError(error.ValueOutOfRange, client.utils().getImageRgbaAlloc(std.testing.allocator, .fromInt(1)));
+
+    var property_buf: [8]u8 = undefined;
+    try std.testing.expectError(
+        error.TruncatedPayload,
+        client.inventory().getResultItemProperty(.fromInt(1), 0, "name", &property_buf),
+    );
+    try std.testing.expectError(
+        error.TruncatedPayload,
+        client.inventory().getItemDefinitionProperty(.fromInt(1), "name", &property_buf),
+    );
+
+    const read_call = steam.ApiCall(raw.RemoteStorageFileReadAsyncComplete_t).fromInt(77);
+    var read_buf: [3]u8 = undefined;
+    try std.testing.expectEqualStrings("abc", try client.remoteStorage().fileReadAsyncComplete(read_call, &read_buf));
+
+    const completion: raw.RemoteStorageFileReadAsyncComplete_t = .{
+        .m_hFileReadAsync = 77,
+        .m_eResult = .k_EResultOK,
+        .m_nOffset = 0,
+        .m_cubRead = 3,
+    };
+    try std.testing.expectEqualStrings(
+        "abc",
+        try client.remoteStorage().fileReadAsyncCompleteResult(read_call, completion, &read_buf),
+    );
+    try std.testing.expectError(
+        error.InvalidParam,
+        client.remoteStorage().fileReadAsyncCompleteResult(
+            steam.ApiCall(raw.RemoteStorageFileReadAsyncComplete_t).fromInt(78),
+            completion,
+            &read_buf,
+        ),
+    );
+    try std.testing.expectError(
+        error.Fail,
+        client.remoteStorage().fileReadAsyncCompleteResult(read_call, .{
+            .m_hFileReadAsync = 77,
+            .m_eResult = .k_EResultFail,
+            .m_nOffset = 0,
+            .m_cubRead = 3,
+        }, &read_buf),
+    );
+    var short_read_buf: [2]u8 = undefined;
+    try std.testing.expectError(
+        error.BufferTooSmall,
+        client.remoteStorage().fileReadAsyncCompleteResult(read_call, completion, &short_read_buf),
+    );
+}
+
 test "screenshot writes validate RGB payload size and dimensions" {
     const Mocks = struct {
         fn addScreenshotToLibrary(

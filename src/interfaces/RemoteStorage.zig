@@ -124,6 +124,24 @@ pub const RemoteStorage = struct {
         return buf;
     }
 
+    /// Copies the bytes reported by a completed async read into caller-owned buf.
+    pub fn fileReadAsyncCompleteResult(
+        self: RemoteStorage,
+        read_call: handles.ApiCall(raw.RemoteStorageFileReadAsyncComplete_t),
+        completion: raw.RemoteStorageFileReadAsyncComplete_t,
+        buf: []u8,
+    ) errors.SteamError![]u8 {
+        if (completion.m_hFileReadAsync != read_call.toInt()) return error.InvalidParam;
+        try errors.resultToError(completion.m_eResult);
+        const read_len: usize = completion.m_cubRead;
+        if (read_len > buf.len) return error.BufferTooSmall;
+
+        const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileReadAsyncComplete orelse return error.NotAvailable;
+        const buffer_ptr: ?*anyopaque = if (read_len > 0) @ptrCast(buf.ptr) else null;
+        if (!func(self.raw, read_call.toInt(), buffer_ptr, completion.m_cubRead)) return error.Fail;
+        return buf[0..read_len];
+    }
+
     pub fn fileForget(self: RemoteStorage, file_name: [:0]const u8) errors.SteamError!void {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileForget orelse return error.NotAvailable;
         if (!func(self.raw, file_name.ptr)) return error.Fail;
