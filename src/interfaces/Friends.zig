@@ -135,7 +135,8 @@ pub const Friends = struct {
 
     pub fn getFriendByIndex(self: Friends, index: usize, flags: raw.EFriendFlags) handles.SteamId {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetFriendByIndex orelse return .invalid;
-        return handles.SteamId.fromInt(func(self.raw, @intCast(index), @backingInt(flags)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.SteamId.fromInt(func(self.raw, index_i32, @backingInt(flags)));
     }
 
     pub fn friends(self: Friends, flags: raw.EFriendFlags) FriendIterator {
@@ -167,7 +168,8 @@ pub const Friends = struct {
     /// Returned slice points into Steam-owned memory and may be invalidated by subsequent Steam calls.
     pub fn getFriendPersonaNameHistory(self: Friends, friend_id: handles.SteamId, index: usize) []const u8 {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetFriendPersonaNameHistory orelse return "";
-        const ptr = func(self.raw, friend_id.toInt(), @intCast(index)) orelse return "";
+        const index_i32 = std.math.cast(c_int, index) orelse return "";
+        const ptr = func(self.raw, friend_id.toInt(), index_i32) orelse return "";
         return std.mem.span(ptr);
     }
 
@@ -288,7 +290,8 @@ pub const Friends = struct {
     /// Returned slice points into Steam-owned memory and may be invalidated by subsequent Steam calls.
     pub fn getFriendRichPresenceKeyByIndex(self: Friends, friend_id: handles.SteamId, index: usize) []const u8 {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetFriendRichPresenceKeyByIndex orelse return "";
-        const ptr = func(self.raw, friend_id.toInt(), @intCast(index)) orelse return "";
+        const index_i32 = std.math.cast(c_int, index) orelse return "";
+        const ptr = func(self.raw, friend_id.toInt(), index_i32) orelse return "";
         return std.mem.span(ptr);
     }
 
@@ -320,7 +323,8 @@ pub const Friends = struct {
 
     pub fn getCoplayFriend(self: Friends, index: usize) handles.SteamId {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetCoplayFriend orelse return .invalid;
-        return handles.SteamId.fromInt(func(self.raw, @intCast(index)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.SteamId.fromInt(func(self.raw, index_i32));
     }
 
     pub fn coplayFriends(self: Friends) CoplayFriendIterator {
@@ -350,7 +354,8 @@ pub const Friends = struct {
 
     pub fn getClanByIndex(self: Friends, index: usize) handles.SteamId {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetClanByIndex orelse return .invalid;
-        return handles.SteamId.fromInt(func(self.raw, @intCast(index)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.SteamId.fromInt(func(self.raw, index_i32));
     }
 
     pub fn clans(self: Friends) ClanIterator {
@@ -400,11 +405,12 @@ pub const Friends = struct {
             friend_id.toInt(),
             @intCast(message_id),
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToCInt(buf.len),
             &entry_type,
         );
         if (written <= 0) return error.Fail;
-        const n: usize = @min(@as(usize, @intCast(written)), buf.len);
+        const n: usize = @intCast(written);
+        if (n > buf.len) return error.TruncatedPayload;
         const trimmed = std.mem.sliceTo(buf[0..n], 0);
         return .{
             .text = trimmed,

@@ -1385,6 +1385,49 @@ test "screenshot writes validate RGB payload size and dimensions" {
     );
 }
 
+test "public index and count conversions reject values outside Steam's int range" {
+    const Mocks = struct {
+        fn getLobbyDataByIndex(
+            _: *raw.ISteamMatchmaking,
+            _: raw.CSteamID,
+            _: c_int,
+            _: ?[*:0]u8,
+            _: c_int,
+            _: ?[*:0]u8,
+            _: c_int,
+        ) callconv(.c) bool {
+            return true;
+        }
+    };
+
+    MockState.reset();
+    var vtable = MockState.backend().vtable;
+    vtable.SteamAPI_ISteamMatchmaking_GetLobbyDataByIndex = &Mocks.getLobbyDataByIndex;
+    const backend = steam.Backend.fromVTable(vtable);
+    var client = try steam.Client.init(.{ .backend = &backend });
+    defer client.deinit();
+
+    const oversized_index = std.math.maxInt(usize);
+    try std.testing.expectEqual(.invalid, client.friends().getFriendByIndex(oversized_index, .k_EFriendFlagImmediate));
+    try std.testing.expectEqualStrings("", client.friends().getFriendPersonaNameHistory(.fromInt(1), oversized_index));
+    try std.testing.expectEqualStrings("", client.friends().getFriendRichPresenceKeyByIndex(.fromInt(1), oversized_index));
+    try std.testing.expectEqual(.invalid, client.friends().getCoplayFriend(oversized_index));
+    try std.testing.expectEqual(.invalid, client.friends().getClanByIndex(oversized_index));
+
+    try std.testing.expectEqual(.invalid, client.matchmaking().getLobbyByIndex(oversized_index));
+    try std.testing.expectEqual(.invalid, client.matchmaking().getLobbyMemberByIndex(.fromInt(1), oversized_index));
+    var key_buf: [8]u8 = undefined;
+    var value_buf: [8]u8 = undefined;
+    try std.testing.expectError(
+        error.ValueOutOfRange,
+        client.matchmaking().getLobbyDataByIndex(.fromInt(1), oversized_index, &key_buf, &value_buf),
+    );
+
+    try std.testing.expectEqual(.invalid, client.remotePlay().getSessionId(oversized_index));
+    try std.testing.expect(client.remoteStorage().getFileNameAndSize(oversized_index) == null);
+    try std.testing.expectError(error.ValueOutOfRange, client.matchmaking().createLobby(.k_ELobbyTypePublic, std.math.maxInt(u32)));
+}
+
 test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and GameServer interfaces" {
     const State = struct {
         var released_via_fn_ptr: usize = 0;

@@ -106,7 +106,8 @@ pub const Matchmaking = struct {
 
     pub fn getLobbyByIndex(self: Matchmaking, index: usize) handles.LobbyId {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_GetLobbyByIndex orelse return .invalid;
-        return handles.LobbyId.fromInt(func(self.raw, @intCast(index)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.LobbyId.fromInt(func(self.raw, index_i32));
     }
 
     pub fn createLobby(
@@ -115,8 +116,9 @@ pub const Matchmaking = struct {
         max_members: u32,
     ) errors.SteamError!handles.ApiCall(raw.LobbyCreated_t) {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_CreateLobby orelse return error.NotAvailable;
+        const max_members_i32 = try errors.u32ToCInt(max_members);
         const call = handles.ApiCall(raw.LobbyCreated_t).fromInt(
-            func(self.raw, lobby_type, @intCast(max_members)),
+            func(self.raw, lobby_type, max_members_i32),
         );
         if (!call.isValid()) return error.Fail;
         return call;
@@ -148,7 +150,8 @@ pub const Matchmaking = struct {
 
     pub fn getLobbyMemberByIndex(self: Matchmaking, lobby_id: handles.LobbyId, index: usize) handles.SteamId {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex orelse return .invalid;
-        return handles.SteamId.fromInt(func(self.raw, lobby_id.toInt(), @intCast(index)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.SteamId.fromInt(func(self.raw, lobby_id.toInt(), index_i32));
     }
 
     pub fn lobbyMembers(self: Matchmaking, lobby_id: handles.LobbyId) LobbyMemberIterator {
@@ -194,14 +197,15 @@ pub const Matchmaking = struct {
     ) errors.SteamError!LobbyDataEntry {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_GetLobbyDataByIndex orelse return error.NotAvailable;
         if (key_buf.len == 0 or value_buf.len == 0) return error.BufferTooSmall;
+        const index_i32 = try errors.usizeToCInt(index);
         if (!func(
             self.raw,
             lobby_id.toInt(),
-            @intCast(index),
+            index_i32,
             @ptrCast(key_buf.ptr),
-            @intCast(key_buf.len),
+            try errors.usizeToCInt(key_buf.len),
             @ptrCast(value_buf.ptr),
-            @intCast(value_buf.len),
+            try errors.usizeToCInt(value_buf.len),
         )) return error.Fail;
         return .{
             .key = std.mem.sliceTo(key_buf, 0),
@@ -238,7 +242,8 @@ pub const Matchmaking = struct {
 
     pub fn sendLobbyChatMsg(self: Matchmaking, lobby_id: handles.LobbyId, msg: []const u8) errors.SteamError!void {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_SendLobbyChatMsg orelse return error.NotAvailable;
-        if (!func(self.raw, lobby_id.toInt(), @ptrCast(msg.ptr), @intCast(msg.len))) return error.Fail;
+        const msg_ptr: ?*const anyopaque = if (msg.len > 0) @ptrCast(msg.ptr) else null;
+        if (!func(self.raw, lobby_id.toInt(), msg_ptr, try errors.usizeToCInt(msg.len))) return error.Fail;
     }
 
     /// Reads a lobby chat message into caller-owned buf and returns the sender, raw byte slice (binary-safe, not NUL-trimmed), and entry type.
@@ -258,11 +263,12 @@ pub const Matchmaking = struct {
             @bitCast(chat_id),
             &sender_raw,
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToCInt(buf.len),
             &entry_type,
         );
         if (written <= 0) return error.Fail;
-        const n: usize = @min(@as(usize, @intCast(written)), buf.len);
+        const n: usize = @intCast(written);
+        if (n > buf.len) return error.TruncatedPayload;
         return .{
             .sender = handles.SteamId.fromInt(sender_raw),
             .data = buf[0..n],
@@ -301,7 +307,7 @@ pub const Matchmaking = struct {
 
     pub fn setLobbyMemberLimit(self: Matchmaking, lobby_id: handles.LobbyId, max_members: u32) errors.SteamError!void {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_SetLobbyMemberLimit orelse return error.NotAvailable;
-        if (!func(self.raw, lobby_id.toInt(), @intCast(max_members))) return error.Fail;
+        if (!func(self.raw, lobby_id.toInt(), try errors.u32ToCInt(max_members))) return error.Fail;
     }
 
     pub fn getLobbyMemberLimit(self: Matchmaking, lobby_id: handles.LobbyId) usize {

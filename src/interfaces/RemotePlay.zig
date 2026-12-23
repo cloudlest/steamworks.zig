@@ -20,7 +20,8 @@ pub const SessionIterator = struct {
         if (self.index >= self.total) return null;
 
         const func = self.remote_play.backend.vtable.SteamAPI_ISteamRemotePlay_GetSessionID orelse return null;
-        const id = func(self.remote_play.raw, @intCast(self.index));
+        const index = std.math.cast(c_int, self.index) orelse return null;
+        const id = func(self.remote_play.raw, index);
         self.index += 1;
         return handles.RemotePlaySessionId.fromInt(id);
     }
@@ -45,7 +46,8 @@ pub const RemotePlay = struct {
 
     pub fn getSessionId(self: RemotePlay, index: usize) handles.RemotePlaySessionId {
         const func = self.backend.vtable.SteamAPI_ISteamRemotePlay_GetSessionID orelse return .invalid;
-        return handles.RemotePlaySessionId.fromInt(func(self.raw, @intCast(index)));
+        const index_i32 = std.math.cast(c_int, index) orelse return .invalid;
+        return handles.RemotePlaySessionId.fromInt(func(self.raw, index_i32));
     }
 
     pub fn sessions(self: RemotePlay) SessionIterator {
