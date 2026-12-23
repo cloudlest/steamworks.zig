@@ -31,7 +31,7 @@ pub const NetworkingMessages = struct {
             self.raw,
             identity_remote,
             data_ptr,
-            @intCast(payload.len),
+            try errors.usizeToU32(payload.len),
             @intCast(send_flags),
             @intCast(remote_channel),
         ));
@@ -45,9 +45,11 @@ pub const NetworkingMessages = struct {
         out_messages: []?*raw.SteamNetworkingMessage_t,
     ) errors.SteamError![]?*raw.SteamNetworkingMessage_t {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel orelse return error.NotAvailable;
-        const count = func(self.raw, @intCast(local_channel), out_messages.ptr, @intCast(out_messages.len));
+        const messages_ptr: ?[*]?*raw.SteamNetworkingMessage_t = if (out_messages.len > 0) @ptrCast(out_messages.ptr) else null;
+        const count = func(self.raw, local_channel, messages_ptr, try errors.usizeToCInt(out_messages.len));
         if (count < 0) return error.Fail;
-        const n: usize = @min(@as(usize, @intCast(count)), out_messages.len);
+        const n: usize = @intCast(count);
+        if (n > out_messages.len) return error.TruncatedPayload;
         return out_messages[0..n];
     }
 

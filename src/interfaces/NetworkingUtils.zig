@@ -102,9 +102,10 @@ pub const NetworkingUtils = struct {
     /// Writes available POP IDs into caller-owned buf and returns the populated slice.
     pub fn getPopList(self: NetworkingUtils, buf: []raw.SteamNetworkingPOPID) errors.SteamError![]raw.SteamNetworkingPOPID {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingUtils_GetPOPList orelse return error.NotAvailable;
-        const count = func(self.raw, if (buf.len > 0) @ptrCast(buf.ptr) else null, @intCast(buf.len));
+        const count = func(self.raw, if (buf.len > 0) @ptrCast(buf.ptr) else null, try errors.usizeToCInt(buf.len));
         if (count <= 0) return buf[0..0];
-        const n: usize = @min(@as(usize, @intCast(count)), buf.len);
+        const n: usize = @intCast(count);
+        if (n > buf.len) return error.BufferTooSmall;
         return buf[0..n];
     }
 

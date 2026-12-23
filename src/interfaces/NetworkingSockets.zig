@@ -112,7 +112,7 @@ pub const NetworkingSockets = struct {
     ) errors.SteamError!handles.ListenSocket {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP orelse return error.NotAvailable;
         const opt_ptr: ?*const raw.SteamNetworkingConfigValue_t = if (options.len > 0) @ptrCast(options.ptr) else null;
-        const handle = handles.ListenSocket.fromInt(func(self.raw, local_address, @intCast(options.len), opt_ptr));
+        const handle = handles.ListenSocket.fromInt(func(self.raw, local_address, try errors.usizeToCInt(options.len), opt_ptr));
         if (!handle.isValid()) return error.Fail;
         return handle;
     }
@@ -124,7 +124,7 @@ pub const NetworkingSockets = struct {
     ) errors.SteamError!handles.NetConnection {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress orelse return error.NotAvailable;
         const opt_ptr: ?*const raw.SteamNetworkingConfigValue_t = if (options.len > 0) @ptrCast(options.ptr) else null;
-        const handle = handles.NetConnection.fromInt(func(self.raw, address, @intCast(options.len), opt_ptr));
+        const handle = handles.NetConnection.fromInt(func(self.raw, address, try errors.usizeToCInt(options.len), opt_ptr));
         if (!handle.isValid()) return error.Fail;
         return handle;
     }
@@ -136,7 +136,7 @@ pub const NetworkingSockets = struct {
     ) errors.SteamError!handles.ListenSocket {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P orelse return error.NotAvailable;
         const opt_ptr: ?*const raw.SteamNetworkingConfigValue_t = if (options.len > 0) @ptrCast(options.ptr) else null;
-        const handle = handles.ListenSocket.fromInt(func(self.raw, @intCast(local_virtual_port), @intCast(options.len), opt_ptr));
+        const handle = handles.ListenSocket.fromInt(func(self.raw, @intCast(local_virtual_port), try errors.usizeToCInt(options.len), opt_ptr));
         if (!handle.isValid()) return error.Fail;
         return handle;
     }
@@ -150,7 +150,7 @@ pub const NetworkingSockets = struct {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_ConnectP2P orelse return error.NotAvailable;
         const opt_ptr: ?*const raw.SteamNetworkingConfigValue_t = if (options.len > 0) @ptrCast(options.ptr) else null;
         const handle = handles.NetConnection.fromInt(
-            func(self.raw, remote_identity, @intCast(remote_virtual_port), @intCast(options.len), opt_ptr),
+            func(self.raw, remote_identity, @intCast(remote_virtual_port), try errors.usizeToCInt(options.len), opt_ptr),
         );
         if (!handle.isValid()) return error.Fail;
         return handle;
@@ -197,7 +197,7 @@ pub const NetworkingSockets = struct {
     pub fn getConnectionName(self: NetworkingSockets, conn: handles.NetConnection, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_GetConnectionName orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
-        if (!func(self.raw, conn.toInt(), @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        if (!func(self.raw, conn.toInt(), @ptrCast(buf.ptr), try errors.usizeToCInt(buf.len))) return error.Fail;
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -214,7 +214,7 @@ pub const NetworkingSockets = struct {
             self.raw,
             conn.toInt(),
             data_ptr,
-            @intCast(payload.len),
+            try errors.usizeToU32(payload.len),
             @intCast(send_flags),
             &msg_num,
         );
@@ -235,9 +235,11 @@ pub const NetworkingSockets = struct {
         out_messages: []?*raw.SteamNetworkingMessage_t,
     ) errors.SteamError![]?*raw.SteamNetworkingMessage_t {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_ReceiveMessagesOnConnection orelse return error.NotAvailable;
-        const count = func(self.raw, conn.toInt(), out_messages.ptr, @intCast(out_messages.len));
+        const messages_ptr: ?[*]?*raw.SteamNetworkingMessage_t = if (out_messages.len > 0) @ptrCast(out_messages.ptr) else null;
+        const count = func(self.raw, conn.toInt(), messages_ptr, try errors.usizeToCInt(out_messages.len));
         if (count < 0) return error.Fail;
-        const n: usize = @min(@as(usize, @intCast(count)), out_messages.len);
+        const n: usize = @intCast(count);
+        if (n > out_messages.len) return error.TruncatedPayload;
         return out_messages[0..n];
     }
 
@@ -270,9 +272,11 @@ pub const NetworkingSockets = struct {
         out_messages: []?*raw.SteamNetworkingMessage_t,
     ) errors.SteamError![]?*raw.SteamNetworkingMessage_t {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_ReceiveMessagesOnPollGroup orelse return error.NotAvailable;
-        const count = func(self.raw, poll_group.toInt(), out_messages.ptr, @intCast(out_messages.len));
+        const messages_ptr: ?[*]?*raw.SteamNetworkingMessage_t = if (out_messages.len > 0) @ptrCast(out_messages.ptr) else null;
+        const count = func(self.raw, poll_group.toInt(), messages_ptr, try errors.usizeToCInt(out_messages.len));
         if (count < 0) return error.Fail;
-        const n: usize = @min(@as(usize, @intCast(count)), out_messages.len);
+        const n: usize = @intCast(count);
+        if (n > out_messages.len) return error.TruncatedPayload;
         return out_messages[0..n];
     }
 
@@ -294,7 +298,7 @@ pub const NetworkingSockets = struct {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_GetConnectionRealTimeStatus orelse return error.NotAvailable;
         var status: raw.SteamNetConnectionRealTimeStatus_t = std.mem.zeroes(raw.SteamNetConnectionRealTimeStatus_t);
         const lanes_ptr: ?*raw.SteamNetConnectionRealTimeLaneStatus_t = if (lanes) |l| (if (l.len > 0) @ptrCast(l.ptr) else null) else null;
-        const lanes_len: c_int = if (lanes) |l| @intCast(l.len) else 0;
+        const lanes_len: c_int = if (lanes) |l| try errors.usizeToCInt(l.len) else 0;
         try errors.resultToError(func(self.raw, conn.toInt(), &status, lanes_len, lanes_ptr));
         return status;
     }
@@ -335,7 +339,7 @@ pub const NetworkingSockets = struct {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_ConfigureConnectionLanes orelse return error.NotAvailable;
         const p_ptr: ?*const c_int = if (priorities.len > 0) @ptrCast(priorities.ptr) else null;
         const w_ptr: ?*const u16 = if (weights.len > 0) @ptrCast(weights.ptr) else null;
-        try errors.resultToError(func(self.raw, conn.toInt(), @intCast(priorities.len), p_ptr, w_ptr));
+        try errors.resultToError(func(self.raw, conn.toInt(), try errors.usizeToCInt(priorities.len), p_ptr, w_ptr));
     }
 
     pub fn getIdentity(self: NetworkingSockets) errors.SteamError!raw.SteamNetworkingIdentity {
@@ -382,7 +386,7 @@ pub const NetworkingSockets = struct {
     ) errors.SteamError!handles.ListenSocket {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2PFakeIP orelse return error.NotAvailable;
         const opt_ptr: ?*const raw.SteamNetworkingConfigValue_t = if (options.len > 0) @ptrCast(options.ptr) else null;
-        const handle = handles.ListenSocket.fromInt(func(self.raw, @intCast(fake_port_index), @intCast(options.len), opt_ptr));
+        const handle = handles.ListenSocket.fromInt(func(self.raw, @intCast(fake_port_index), try errors.usizeToCInt(options.len), opt_ptr));
         if (!handle.isValid()) return error.Fail;
         return handle;
     }
@@ -474,7 +478,7 @@ pub const NetworkingSockets = struct {
         const func = self.backend.vtable.SteamAPI_SteamNetworkingIdentity_ToString orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
         var copy = id.*;
-        func(&copy, @ptrCast(buf.ptr), @intCast(buf.len));
+        func(&copy, @ptrCast(buf.ptr), try errors.usizeToU32(buf.len));
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -517,7 +521,7 @@ pub const NetworkingSockets = struct {
         const func = self.backend.vtable.SteamAPI_SteamNetworkingIPAddr_ToString orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
         var copy = addr.*;
-        func(&copy, @ptrCast(buf.ptr), @intCast(buf.len), with_port);
+        func(&copy, @ptrCast(buf.ptr), try errors.usizeToU32(buf.len), with_port);
         return std.mem.sliceTo(buf, 0);
     }
 };
