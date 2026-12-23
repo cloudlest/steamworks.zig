@@ -26,7 +26,7 @@ Add the package to `build.zig.zon`:
 ```zig
 .dependencies = .{
     .steamworks = .{
-        .url = "https://github.com/cloudlest/steamworks.zig/archive/refs/heads/main.tar.gz",
+        .url = "https://github.com/cloudlest/steamworks.zig/archive/refs/tags/v0.1.0.tar.gz",
         .hash = "...",
     },
 },
