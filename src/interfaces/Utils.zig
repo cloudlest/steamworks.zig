@@ -21,6 +21,11 @@ pub const Utils = struct {
     raw: *raw.ISteamUtils,
     backend: *const Backend,
 
+    fn imageByteCount(size: ImageSize) errors.SteamError!usize {
+        const pixels = std.math.mul(usize, size.width, size.height) catch return error.ValueOutOfRange;
+        return std.math.mul(usize, pixels, 4) catch return error.ValueOutOfRange;
+    }
+
     pub fn getSecondsSinceAppActive(self: Utils) u32 {
         const func = self.backend.vtable.SteamAPI_ISteamUtils_GetSecondsSinceAppActive orelse return 0;
         return func(self.raw);
@@ -63,9 +68,10 @@ pub const Utils = struct {
     pub fn getImageRgba(self: Utils, image: handles.ImageHandle, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUtils_GetImageRGBA orelse return error.NotAvailable;
         const size = try self.getImageSize(image);
-        const needed: usize = @as(usize, size.width) * @as(usize, size.height) * 4;
+        const needed = try imageByteCount(size);
         if (buf.len < needed) return error.BufferTooSmall;
-        if (!func(self.raw, image.toInt(), @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        const pixels_ptr: ?[*]u8 = if (buf.len > 0) @ptrCast(buf.ptr) else null;
+        if (!func(self.raw, image.toInt(), pixels_ptr, try errors.usizeToCInt(needed))) return error.Fail;
         return buf[0..needed];
     }
 
@@ -76,11 +82,13 @@ pub const Utils = struct {
         image: handles.ImageHandle,
     ) (errors.SteamError || Allocator.Error)![]u8 {
         const size = try self.getImageSize(image);
-        const needed: usize = @as(usize, size.width) * @as(usize, size.height) * 4;
+        const needed = try imageByteCount(size);
+        const buffer_size = try errors.usizeToCInt(needed);
         const buf = try allocator.alloc(u8, needed);
         errdefer allocator.free(buf);
         const func = self.backend.vtable.SteamAPI_ISteamUtils_GetImageRGBA orelse return error.NotAvailable;
-        if (!func(self.raw, image.toInt(), @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        const pixels_ptr: ?[*]u8 = if (buf.len > 0) @ptrCast(buf.ptr) else null;
+        if (!func(self.raw, image.toInt(), pixels_ptr, buffer_size)) return error.Fail;
         return buf;
     }
 
@@ -148,8 +156,10 @@ pub const Utils = struct {
     pub fn getEnteredGamepadTextInput(self: Utils, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUtils_GetEnteredGamepadTextInput orelse return error.NotAvailable;
         const needed = self.getEnteredGamepadTextLength();
-        if (buf.len == 0 or (needed > 0 and buf.len < needed)) return error.BufferTooSmall;
-        if (!func(self.raw, @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        if (needed == 0) return buf[0..0];
+        if (buf.len < needed) return error.BufferTooSmall;
+        const text_ptr: ?[*:0]u8 = if (buf.len > 0) @ptrCast(buf.ptr) else null;
+        if (!func(self.raw, text_ptr, try errors.usizeToU32(buf.len))) return error.Fail;
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -226,8 +236,8 @@ pub const Utils = struct {
         out_buf: []u8,
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUtils_FilterText orelse return error.NotAvailable;
-        if (out_buf.len == 0) return error.BufferTooSmall;
-        const changes = func(self.raw, context, source_steam_id.toInt(), message.ptr, @ptrCast(out_buf.ptr), @intCast(out_buf.len));
+        if (out_buf.len <= message.len) return error.BufferTooSmall;
+        const changes = func(self.raw, context, source_steam_id.toInt(), message.ptr, @ptrCast(out_buf.ptr), try errors.usizeToU32(out_buf.len));
         if (changes < 0) return error.Fail;
         return std.mem.sliceTo(out_buf, 0);
     }

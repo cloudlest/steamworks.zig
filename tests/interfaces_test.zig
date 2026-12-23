@@ -1160,6 +1160,11 @@ test "Full-coverage API surface across all 15 interfaces" {
     try std.testing.expectEqual(@as(usize, 16), rgba.len);
     var filter_buf: [32]u8 = undefined;
     try std.testing.expectEqualStrings("hello", try client.utils().filterText(.k_ETextFilteringContextChat, client.user().getSteamId(), "hello", &filter_buf));
+    var undersized_filter_buf: [5]u8 = undefined;
+    try std.testing.expectError(
+        error.BufferTooSmall,
+        client.utils().filterText(.k_ETextFilteringContextChat, client.user().getSteamId(), "hello", &undersized_filter_buf),
+    );
 
     // Matchmaking expanded
     try std.testing.expectEqual(@as(u64, 5100), (try client.matchmaking().requestLobbyList()).toInt());
