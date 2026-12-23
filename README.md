@@ -51,11 +51,7 @@ b.installDirectory(.{
 });
 ```
 
-The SDK root contains `public/steam/steam_api.json` and `redistributable_bin/`. You can instead declare the SDK as a private tarball or path dependency in `build.zig.zon` and use `b.dependency("steamworks_sdk", .{}).path("")` as `sdk_root`. For an SDK outside the project, use `b.option(std.Build.LazyPath, "steamworks_sdk", "Path to Steamworks SDK")` to accept `-Dsteamworks_sdk=/path/to/sdk`.
-
-Ship the installed `bin/` contents together. `steamworks_runtime` contains only the target's redistributable: `libsteam_api.so`, `libsteam_api.dylib`, or `steam_api64.dll`. The binaries find that library beside them, not in the build machine's SDK directory.
-
-To load the redistributable at runtime instead of linking it, pass `.dynamic_load = true` to `b.dependency`. Keep the same install step, or pass an explicit `.dynlib_path` to `Client.init` or `GameServer.init` if you ship the library elsewhere.
+Point `sdk_root` at your Steamworks SDK directory (a local path, ZON dependency, or build option). The install step copies the target's Steam redistributable next to your executable, so ship `bin/` together. Pass `.dynamic_load = true` to load the library at runtime instead of linking it.
 
 ## Start a client
 
