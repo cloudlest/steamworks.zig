@@ -167,6 +167,10 @@
     {
       "typedef": "SteamAPIWarningMessageHook_t",
       "type": "void (*)(int, const char *)"
+    },
+    {
+      "typedef": "SteamInventoryUpdateHandle_t",
+      "type": "unsigned long long"
     }
   ],
   "consts": [
@@ -209,6 +213,11 @@
       "constname": "k_cchMaxSteamErrMsg",
       "consttype": "int",
       "constval": "1024"
+    },
+    {
+      "constname": "k_SteamInventoryUpdateHandleInvalid",
+      "consttype": "SteamInventoryUpdateHandle_t",
+      "constval": "0xffffffffffffffffull"
     }
   ],
   "enums": [
@@ -3179,6 +3188,28 @@
         }
       ],
       "struct": "GSStatsStored_t"
+    },
+    {
+      "callback_id": 4703,
+      "fields": [
+        {
+          "fieldname": "m_result",
+          "fieldtype": "EResult"
+        },
+        {
+          "fieldname": "m_steamID",
+          "fieldtype": "CSteamID"
+        },
+        {
+          "fieldname": "m_numEligiblePromoItemDefs",
+          "fieldtype": "int"
+        },
+        {
+          "fieldname": "m_bCachedData",
+          "fieldtype": "bool"
+        }
+      ],
+      "struct": "SteamInventoryEligiblePromoItemDefIDs_t"
     }
   ],
   "interfaces": [
@@ -8890,6 +8921,297 @@
               "paramtype": "uint32"
             }
           ]
+        },
+        {
+          "methodname": "AddPromoItems",
+          "methodname_flat": "SteamAPI_ISteamInventory_AddPromoItems",
+          "params": [
+            {
+              "paramname": "pResultHandle",
+              "paramtype": "SteamInventoryResult_t *"
+            },
+            {
+              "array_count": "unArrayLength",
+              "paramname": "pArrayItemDefs",
+              "paramtype": "const SteamItemDef_t *"
+            },
+            {
+              "paramname": "unArrayLength",
+              "paramtype": "uint32"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SendItemDropHeartbeat",
+          "methodname_flat": "SteamAPI_ISteamInventory_SendItemDropHeartbeat",
+          "params": [],
+          "returntype": "void"
+        },
+        {
+          "methodname": "TradeItems",
+          "methodname_flat": "SteamAPI_ISteamInventory_TradeItems",
+          "params": [
+            {
+              "paramname": "pResultHandle",
+              "paramtype": "SteamInventoryResult_t *"
+            },
+            {
+              "paramname": "steamIDTradePartner",
+              "paramtype": "CSteamID",
+              "paramtype_flat": "uint64_steamid"
+            },
+            {
+              "array_count": "nArrayGiveLength",
+              "paramname": "pArrayGive",
+              "paramtype": "const SteamItemInstanceID_t *"
+            },
+            {
+              "array_count": "nArrayGiveLength",
+              "paramname": "pArrayGiveQuantity",
+              "paramtype": "const uint32 *"
+            },
+            {
+              "paramname": "nArrayGiveLength",
+              "paramtype": "uint32"
+            },
+            {
+              "array_count": "nArrayGetLength",
+              "paramname": "pArrayGet",
+              "paramtype": "const SteamItemInstanceID_t *"
+            },
+            {
+              "array_count": "nArrayGetLength",
+              "paramname": "pArrayGetQuantity",
+              "paramtype": "const uint32 *"
+            },
+            {
+              "paramname": "nArrayGetLength",
+              "paramtype": "uint32"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "callresult": "SteamInventoryEligiblePromoItemDefIDs_t",
+          "methodname": "RequestEligiblePromoItemDefinitionsIDs",
+          "methodname_flat": "SteamAPI_ISteamInventory_RequestEligiblePromoItemDefinitionsIDs",
+          "params": [
+            {
+              "paramname": "steamID",
+              "paramtype": "CSteamID",
+              "paramtype_flat": "uint64_steamid"
+            }
+          ],
+          "returntype": "SteamAPICall_t"
+        },
+        {
+          "methodname": "GetEligiblePromoItemDefinitionIDs",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetEligiblePromoItemDefinitionIDs",
+          "params": [
+            {
+              "paramname": "steamID",
+              "paramtype": "CSteamID",
+              "paramtype_flat": "uint64_steamid"
+            },
+            {
+              "desc": "List of item definition IDs",
+              "out_array_count": "punItemDefIDsArraySize",
+              "paramname": "pItemDefIDs",
+              "paramtype": "SteamItemDef_t *"
+            },
+            {
+              "desc": "Size of array is passed in and actual size used is returned in this param",
+              "paramname": "punItemDefIDsArraySize",
+              "paramtype": "uint32 *"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "GetNumItemsWithPrices",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetNumItemsWithPrices",
+          "params": [],
+          "returntype": "uint32"
+        },
+        {
+          "methodname": "GetItemsWithPrices",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetItemsWithPrices",
+          "params": [
+            {
+              "array_count": "unArrayLength",
+              "desc": "Items with prices",
+              "out_array_count": "pArrayItemDefs",
+              "paramname": "pArrayItemDefs",
+              "paramtype": "SteamItemDef_t *"
+            },
+            {
+              "array_count": "unArrayLength",
+              "desc": "List of prices for the given item defs",
+              "out_array_count": "pPrices",
+              "paramname": "pCurrentPrices",
+              "paramtype": "uint64 *"
+            },
+            {
+              "array_count": "unArrayLength",
+              "desc": "List of prices for the given item defs",
+              "out_array_count": "pPrices",
+              "paramname": "pBasePrices",
+              "paramtype": "uint64 *"
+            },
+            {
+              "paramname": "unArrayLength",
+              "paramtype": "uint32"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "StartUpdateProperties",
+          "methodname_flat": "SteamAPI_ISteamInventory_StartUpdateProperties",
+          "params": [],
+          "returntype": "SteamInventoryUpdateHandle_t"
+        },
+        {
+          "methodname": "RemoveProperty",
+          "methodname_flat": "SteamAPI_ISteamInventory_RemoveProperty",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "nItemID",
+              "paramtype": "SteamItemInstanceID_t"
+            },
+            {
+              "paramname": "pchPropertyName",
+              "paramtype": "const char *"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SetProperty",
+          "methodname_flat": "SteamAPI_ISteamInventory_SetPropertyString",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "nItemID",
+              "paramtype": "SteamItemInstanceID_t"
+            },
+            {
+              "paramname": "pchPropertyName",
+              "paramtype": "const char *"
+            },
+            {
+              "paramname": "pchPropertyValue",
+              "paramtype": "const char *"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SetProperty",
+          "methodname_flat": "SteamAPI_ISteamInventory_SetPropertyBool",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "nItemID",
+              "paramtype": "SteamItemInstanceID_t"
+            },
+            {
+              "paramname": "pchPropertyName",
+              "paramtype": "const char *"
+            },
+            {
+              "paramname": "bValue",
+              "paramtype": "bool"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SetProperty",
+          "methodname_flat": "SteamAPI_ISteamInventory_SetPropertyInt64",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "nItemID",
+              "paramtype": "SteamItemInstanceID_t"
+            },
+            {
+              "paramname": "pchPropertyName",
+              "paramtype": "const char *"
+            },
+            {
+              "paramname": "nValue",
+              "paramtype": "int64"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SetProperty",
+          "methodname_flat": "SteamAPI_ISteamInventory_SetPropertyFloat",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "nItemID",
+              "paramtype": "SteamItemInstanceID_t"
+            },
+            {
+              "paramname": "pchPropertyName",
+              "paramtype": "const char *"
+            },
+            {
+              "paramname": "flValue",
+              "paramtype": "float"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "SubmitUpdateProperties",
+          "methodname_flat": "SteamAPI_ISteamInventory_SubmitUpdateProperties",
+          "params": [
+            {
+              "paramname": "handle",
+              "paramtype": "SteamInventoryUpdateHandle_t"
+            },
+            {
+              "paramname": "pResultHandle",
+              "paramtype": "SteamInventoryResult_t *"
+            }
+          ],
+          "returntype": "bool"
+        },
+        {
+          "methodname": "InspectItem",
+          "methodname_flat": "SteamAPI_ISteamInventory_InspectItem",
+          "params": [
+            {
+              "paramname": "pResultHandle",
+              "paramtype": "SteamInventoryResult_t *"
+            },
+            {
+              "paramname": "pchItemToken",
+              "paramtype": "const char *"
+            }
+          ],
+          "returntype": "bool"
         }
       ]
     },

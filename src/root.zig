@@ -46,6 +46,7 @@ pub const RemotePlaySessionId = handles.RemotePlaySessionId;
 pub const InventoryResult = handles.InventoryResult;
 pub const ItemDefId = handles.ItemDefId;
 pub const ItemInstanceId = handles.ItemInstanceId;
+pub const InventoryUpdateHandle = handles.InventoryUpdateHandle;
 pub const SteamPipe = handles.SteamPipe;
 pub const SteamUserHandle = handles.SteamUserHandle;
 pub const ApiCall = handles.ApiCall;

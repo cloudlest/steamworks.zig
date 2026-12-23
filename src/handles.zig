@@ -600,6 +600,23 @@ pub const ItemInstanceId = enum(u64) {
     }
 };
 
+pub const InventoryUpdateHandle = enum(u64) {
+    invalid = std.math.maxInt(u64),
+    _,
+
+    pub fn fromInt(value: u64) InventoryUpdateHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: InventoryUpdateHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: InventoryUpdateHandle) bool {
+        return self != .invalid;
+    }
+};
+
 pub const SteamPipe = enum(i32) {
     invalid = 0,
     _,
