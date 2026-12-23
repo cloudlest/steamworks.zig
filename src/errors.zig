@@ -134,6 +134,7 @@ pub const SteamError = error{
     UnexpectedResult,
     BufferTooSmall,
     NotAvailable,
+    DuplicateHandle,
     CallFailed,
     CallbackMismatch,
     TruncatedPayload,

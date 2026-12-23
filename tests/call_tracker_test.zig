@@ -100,6 +100,10 @@ test "FixedCallTracker resolves out-of-order calls, I/O failures, mismatches, an
     );
 
     try tracker.register(raw.LobbyCreated_t, call_a, &recv_a, Receiver.onLobby);
+    try std.testing.expectError(
+        error.DuplicateHandle,
+        tracker.register(raw.LobbyCreated_t, call_a, &recv_a, Receiver.onLobby),
+    );
     try tracker.register(raw.LobbyCreated_t, call_b, &recv_b, Receiver.onLobby);
     try std.testing.expectEqual(@as(usize, 2), tracker.pendingCount());
 
@@ -174,6 +178,10 @@ test "allocator-backed CallTracker supports cancel, clear, and zero leaks" {
     const call_3 = steam.ApiCall(raw.UserStatsReceived_t).fromInt(503);
 
     try tracker.register(allocator, raw.UserStatsReceived_t, call_1, &recv, StatsReceiver.onStats);
+    try std.testing.expectError(
+        error.DuplicateHandle,
+        tracker.register(allocator, raw.UserStatsReceived_t, call_1, &recv, StatsReceiver.onStats),
+    );
     try tracker.register(allocator, raw.UserStatsReceived_t, call_2, &recv, StatsReceiver.onStats);
     try tracker.register(allocator, raw.UserStatsReceived_t, call_3, &recv, StatsReceiver.onStats);
     try std.testing.expectEqual(@as(usize, 3), tracker.pendingCount());

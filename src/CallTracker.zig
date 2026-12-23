@@ -9,6 +9,7 @@ pub const Backend = backend_mod.Backend;
 
 pub const TrackerError = error{
     InvalidHandle,
+    DuplicateHandle,
     TrackerFull,
     OutOfMemory,
 };
@@ -29,6 +30,15 @@ const PendingEntry = struct {
     user_ctx: ?*anyopaque,
     user_cb: *const anyopaque,
 };
+
+fn contextPointer(comptime CtxT: type, ctx: CtxT) ?*anyopaque {
+    if (CtxT == void) return null;
+
+    return switch (@typeInfo(CtxT)) {
+        .pointer => @ptrCast(@constCast(ctx)),
+        else => @compileError("CallTracker context must be a pointer or void"),
+    };
+}
 
 fn makeResolver(comptime ResultT: type, comptime CtxT: type) ResolveFn {
     const CallbackFn = *const fn (ctx: CtxT, result: errors.SteamError!ResultT) void;
@@ -117,9 +127,14 @@ pub fn FixedCallTracker(comptime capacity: usize) type {
             comptime callback: fn (@TypeOf(ctx), errors.SteamError!ResultT) void,
         ) TrackerError!void {
             if (!call.isValid()) return error.InvalidHandle;
+            for (self.entries) |entry| {
+                if (entry) |pending| {
+                    if (pending.call_handle == call.toInt()) return error.DuplicateHandle;
+                }
+            }
 
             const CtxT = @TypeOf(ctx);
-            const raw_ctx: ?*anyopaque = if (CtxT == void) null else @ptrCast(ctx);
+            const raw_ctx = contextPointer(CtxT, ctx);
 
             for (&self.entries) |*slot| {
                 if (slot.* == null) {
@@ -151,6 +166,7 @@ pub fn FixedCallTracker(comptime capacity: usize) type {
             return false;
         }
 
+        /// Drops pending calls without invoking their callbacks.
         pub fn clear(self: *Self) void {
             self.entries = @splat(null);
             self.count = 0;
@@ -210,9 +226,12 @@ pub const CallTracker = struct {
         comptime callback: fn (@TypeOf(ctx), errors.SteamError!ResultT) void,
     ) TrackerError!void {
         if (!call.isValid()) return error.InvalidHandle;
+        for (self.entries.items) |entry| {
+            if (entry.call_handle == call.toInt()) return error.DuplicateHandle;
+        }
 
         const CtxT = @TypeOf(ctx);
-        const raw_ctx: ?*anyopaque = if (CtxT == void) null else @ptrCast(ctx);
+        const raw_ctx = contextPointer(CtxT, ctx);
 
         try self.entries.append(allocator, .{
             .call_handle = call.toInt(),
@@ -233,6 +252,7 @@ pub const CallTracker = struct {
         return false;
     }
 
+    /// Drops pending calls without invoking their callbacks.
     pub fn clear(self: *CallTracker) void {
         self.entries.clearRetainingCapacity();
     }
