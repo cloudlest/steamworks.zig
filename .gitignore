@@ -1,0 +1,7 @@
+.zig-cache/
+zig-out/
+sdk/
+steamworks_sdk/
+*.so
+*.dll
+*.dylib
