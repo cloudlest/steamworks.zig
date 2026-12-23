@@ -375,18 +375,18 @@ pub const NetworkingSockets = struct {
         NetMessage.wrap(msg).release(self.backend);
     }
 
-    pub fn connectionDescription(info: *const raw.SteamNetConnectionInfo_t) []const u8 {
+    pub fn connectionDescription(info: *align(1) const raw.SteamNetConnectionInfo_t) []const u8 {
         return std.mem.sliceTo(&info.m_szConnectionDescription, 0);
     }
 
-    pub fn connectionEndDebug(info: *const raw.SteamNetConnectionInfo_t) []const u8 {
+    pub fn connectionEndDebug(info: *align(1) const raw.SteamNetConnectionInfo_t) []const u8 {
         return std.mem.sliceTo(&info.m_szEndDebug, 0);
     }
 
     /// Compares two SteamNetworkingIdentity values using only active fields (safe even when trailing union bytes differ).
     pub fn identityEql(
-        a: *const raw.SteamNetworkingIdentity,
-        b: *const raw.SteamNetworkingIdentity,
+        a: *align(1) const raw.SteamNetworkingIdentity,
+        b: *align(1) const raw.SteamNetworkingIdentity,
     ) bool {
         if (a.m_eType != b.m_eType or a.m_cbSize != b.m_cbSize) return false;
         if (a.m_cbSize <= 0) return true;
@@ -397,12 +397,13 @@ pub const NetworkingSockets = struct {
     /// Compares two SteamNetworkingIdentity values via Steam's SteamAPI_SteamNetworkingIdentity_IsEqualTo when available.
     pub fn identitiesEqual(
         self: NetworkingSockets,
-        a: *const raw.SteamNetworkingIdentity,
-        b: *const raw.SteamNetworkingIdentity,
+        a: *align(1) const raw.SteamNetworkingIdentity,
+        b: *align(1) const raw.SteamNetworkingIdentity,
     ) bool {
         if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_IsEqualTo) |func| {
             var a_copy = a.*;
-            return func(&a_copy, b);
+            const b_copy = b.*;
+            return func(&a_copy, &b_copy);
         }
         return identityEql(a, b);
     }
@@ -424,7 +425,7 @@ pub const NetworkingSockets = struct {
         return id;
     }
 
-    pub fn identityGetSteamId(self: NetworkingSockets, id: *const raw.SteamNetworkingIdentity) handles.SteamId {
+    pub fn identityGetSteamId(self: NetworkingSockets, id: *align(1) const raw.SteamNetworkingIdentity) handles.SteamId {
         if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_GetSteamID64) |func| {
             var copy = id.*;
             return handles.SteamId.fromInt(func(&copy));
@@ -441,7 +442,7 @@ pub const NetworkingSockets = struct {
 
     pub fn identityToString(
         self: NetworkingSockets,
-        id: *const raw.SteamNetworkingIdentity,
+        id: *align(1) const raw.SteamNetworkingIdentity,
         buf: []u8,
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_SteamNetworkingIdentity_ToString orelse return error.NotAvailable;
@@ -483,7 +484,7 @@ pub const NetworkingSockets = struct {
 
     pub fn ipAddrToString(
         self: NetworkingSockets,
-        addr: *const raw.SteamNetworkingIPAddr,
+        addr: *align(1) const raw.SteamNetworkingIPAddr,
         buf: []u8,
         with_port: bool,
     ) errors.SteamError![]u8 {

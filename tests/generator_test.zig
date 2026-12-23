@@ -102,6 +102,9 @@ test "generator handles signed hex constants, nested enums, and struct methods" 
         \\  "structs": [
         \\    {
         \\      "struct": "SteamNetworkingIPAddr",
+        \\      "consts": [
+        \\        { "constname": "k_cchMaxString", "consttype": "int", "constval": "48" }
+        \\      ],
         \\      "fields": [
         \\        { "fieldname": "m_ipv6", "fieldtype": "uint8 [16]" },
         \\        { "fieldname": "m_port", "fieldtype": "uint16" }
@@ -159,6 +162,7 @@ test "generator handles signed hex constants, nested enums, and struct methods" 
     try std.testing.expect(std.mem.indexOf(u8, output, "pub const IPCFailure_t_EFailureType = enum(c_int) {") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "pub const ISteamHTMLSurface_EHTMLMouseCursor = enum(c_int) {") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "SteamAPI_SteamNetworkingIPAddr_Clear: ?*const fn (self: *SteamNetworkingIPAddr) callconv(.c) void = null,") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "    pub const k_cchMaxString: c_int = 48;") != null);
 
     const pack_array_json =
         \\{

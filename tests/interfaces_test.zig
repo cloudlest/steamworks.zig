@@ -1393,6 +1393,12 @@ test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and Game
     try std.testing.expectEqual(raw.ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected, session_info.state);
     try std.testing.expectEqualStrings("peer", steam.interfaces.NetworkingSockets.connectionDescription(&session_info.info));
     try std.testing.expectEqualStrings("ok", steam.interfaces.NetworkingSockets.connectionEndDebug(&session_info.info));
+
+    // Packed callback fields (align(1)) pass directly without copying.
+    var failed_cb = std.mem.zeroes(raw.SteamNetworkingMessagesSessionFailed_t);
+    failed_cb.m_info = session_info.info;
+    try std.testing.expectEqualStrings("peer", steam.interfaces.NetworkingSockets.connectionDescription(&failed_cb.m_info));
+    try std.testing.expectEqualStrings("ok", steam.interfaces.NetworkingSockets.connectionEndDebug(&failed_cb.m_info));
     try nm.closeChannelWithUser(&id_a, 2);
     try nm.closeSessionWithUser(&id_a);
 

@@ -1026,9 +1026,10 @@ fn emitStructs(
         if (item != .object) continue;
         const raw_name = getString(item.object, "struct") orelse continue;
         const fields = getArray(item.object, "fields") orelse &.{};
+        const consts = getArray(item.object, "consts") orelse &.{};
 
         const pack_expr = resolveStructPackExpr(raw_name, false, options);
-        try emitExternStruct(gpa, w, raw_name, null, fields, pack_expr);
+        try emitExternStruct(gpa, w, root, raw_name, null, consts, fields, pack_expr);
     }
 
     for (supplemental_structs) |entry| {
@@ -1069,18 +1070,21 @@ fn emitCallbackStructs(
         if (item != .object) continue;
         const raw_name = getString(item.object, "struct") orelse continue;
         const fields = getArray(item.object, "fields") orelse &.{};
+        const consts = getArray(item.object, "consts") orelse &.{};
         const cb_id = getInt(item.object, "callback_id");
 
         const pack_expr = resolveStructPackExpr(raw_name, true, options);
-        try emitExternStruct(gpa, w, raw_name, cb_id, fields, pack_expr);
+        try emitExternStruct(gpa, w, root, raw_name, cb_id, consts, fields, pack_expr);
     }
 }
 
 fn emitExternStruct(
     gpa: Allocator,
     w: *std.Io.Writer,
+    root: std.json.ObjectMap,
     raw_name: []const u8,
     callback_id: ?i64,
+    consts: []const std.json.Value,
     fields: []const std.json.Value,
     pack_expr: []const u8,
 ) !void {
@@ -1089,11 +1093,42 @@ fn emitExternStruct(
 
     try w.print("pub const {s} = extern struct {{\n", .{struct_name});
 
+    var emitted_decl = false;
     if (callback_id) |id| {
         try w.print("    pub const callback_id: c_int = {d};\n", .{id});
-        if (fields.len > 0) {
-            try w.writeByte('\n');
+        emitted_decl = true;
+    }
+
+    if (consts.len > 0) {
+        var type_names = std.StringHashMap(void).init(gpa);
+        defer type_names.deinit();
+        if (getArray(root, "typedefs")) |typedefs| {
+            for (typedefs) |item| {
+                if (item != .object) continue;
+                const name = getString(item.object, "typedef") orelse continue;
+                try type_names.put(name, {});
+            }
         }
+        for (consts) |item| {
+            if (item != .object) continue;
+            const name = getString(item.object, "constname") orelse continue;
+            const c_type = getString(item.object, "consttype") orelse continue;
+            const val = getString(item.object, "constval") orelse continue;
+
+            const zig_type = mapCType(c_type, .value);
+            const zig_val = try translateConstVal(gpa, val, &type_names);
+            defer gpa.free(zig_val);
+            if (signedHexBitcastType(zig_type, zig_val)) |unsigned_type| {
+                try w.print("    pub const {s}: {s} = @bitCast(@as({s}, {s}));\n", .{ name, zig_type, unsigned_type, zig_val });
+            } else {
+                try w.print("    pub const {s}: {s} = {s};\n", .{ name, zig_type, zig_val });
+            }
+            emitted_decl = true;
+        }
+    }
+
+    if (emitted_decl and fields.len > 0) {
+        try w.writeByte('\n');
     }
 
     for (fields) |field| {
