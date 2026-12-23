@@ -9,6 +9,10 @@ pub const Backend = backend_mod.Backend;
 pub const RelayNetworkStatus = struct {
     availability: raw.ESteamNetworkingAvailability,
     details: raw.SteamRelayNetworkStatus_t,
+
+    pub fn debugMsg(self: *const RelayNetworkStatus) []const u8 {
+        return std.mem.sliceTo(&self.details.m_debugMsg, 0);
+    }
 };
 
 pub const LocalPingLocation = struct {

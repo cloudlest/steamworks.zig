@@ -6,6 +6,7 @@ const sockets = @import("NetworkingSockets.zig");
 
 pub const Backend = backend_mod.Backend;
 pub const NetMessage = sockets.NetMessage;
+pub const SendFlags = sockets.SendFlags;
 
 pub const SessionConnectionInfo = struct {
     state: raw.ESteamNetworkingConnectionState,
@@ -50,29 +51,32 @@ pub const NetworkingMessages = struct {
         return out_messages[0..n];
     }
 
+    /// Accepts a pending session request. Returns false if no session is pending or active.
     pub fn acceptSessionWithUser(
         self: NetworkingMessages,
         identity_remote: *const raw.SteamNetworkingIdentity,
-    ) errors.SteamError!void {
+    ) errors.SteamError!bool {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser orelse return error.NotAvailable;
-        if (!func(self.raw, identity_remote)) return error.Fail;
+        return func(self.raw, identity_remote);
     }
 
+    /// Closes an active session with identity_remote. Returns false if no session was open.
     pub fn closeSessionWithUser(
         self: NetworkingMessages,
         identity_remote: *const raw.SteamNetworkingIdentity,
-    ) errors.SteamError!void {
+    ) errors.SteamError!bool {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser orelse return error.NotAvailable;
-        if (!func(self.raw, identity_remote)) return error.Fail;
+        return func(self.raw, identity_remote);
     }
 
+    /// Closes a single channel with identity_remote. Returns false if the channel was not open.
     pub fn closeChannelWithUser(
         self: NetworkingMessages,
         identity_remote: *const raw.SteamNetworkingIdentity,
         local_channel: i32,
-    ) errors.SteamError!void {
+    ) errors.SteamError!bool {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_CloseChannelWithUser orelse return error.NotAvailable;
-        if (!func(self.raw, identity_remote, @intCast(local_channel))) return error.Fail;
+        return func(self.raw, identity_remote, @intCast(local_channel));
     }
 
     pub fn getSessionConnectionInfo(

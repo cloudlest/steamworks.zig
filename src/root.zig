@@ -71,3 +71,5 @@ pub const interfaces = struct {
 };
 
 pub const NetMessage = @import("interfaces/NetworkingSockets.zig").NetMessage;
+pub const SendFlags = @import("interfaces/NetworkingSockets.zig").SendFlags;
+pub const RelayNetworkStatus = @import("interfaces/NetworkingUtils.zig").RelayNetworkStatus;

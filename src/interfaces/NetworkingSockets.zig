@@ -6,6 +6,32 @@ const backend_mod = @import("../backend.zig");
 
 pub const Backend = backend_mod.Backend;
 
+pub const SendFlags = struct {
+    pub const unreliable: i32 = 0;
+    pub const no_nagle: i32 = 1;
+    pub const unreliable_no_nagle: i32 = unreliable | no_nagle;
+    pub const no_delay: i32 = 4;
+    pub const unreliable_no_delay: i32 = unreliable | no_delay | no_nagle;
+    pub const reliable: i32 = 8;
+    pub const reliable_no_nagle: i32 = reliable | no_nagle;
+    pub const use_current_thread: i32 = 16;
+    pub const auto_restart_broken_session: i32 = 32;
+
+    comptime {
+        if (@hasDecl(raw, "k_nSteamNetworkingSend_Reliable")) {
+            std.debug.assert(unreliable == raw.k_nSteamNetworkingSend_Unreliable);
+            std.debug.assert(no_nagle == raw.k_nSteamNetworkingSend_NoNagle);
+            std.debug.assert(unreliable_no_nagle == raw.k_nSteamNetworkingSend_UnreliableNoNagle);
+            std.debug.assert(no_delay == raw.k_nSteamNetworkingSend_NoDelay);
+            std.debug.assert(unreliable_no_delay == raw.k_nSteamNetworkingSend_UnreliableNoDelay);
+            std.debug.assert(reliable == raw.k_nSteamNetworkingSend_Reliable);
+            std.debug.assert(reliable_no_nagle == raw.k_nSteamNetworkingSend_ReliableNoNagle);
+            std.debug.assert(use_current_thread == raw.k_nSteamNetworkingSend_UseCurrentThread);
+            std.debug.assert(auto_restart_broken_session == raw.k_nSteamNetworkingSend_AutoRestartBrokenSession);
+        }
+    }
+};
+
 pub const AuthenticationStatus = struct {
     availability: raw.ESteamNetworkingAvailability,
     details: raw.SteamNetAuthenticationStatus_t,

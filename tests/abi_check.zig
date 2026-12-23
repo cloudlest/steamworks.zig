@@ -30,6 +30,11 @@ const checked_structs = [_]struct { name: []const u8, T: type, uses_platform_pac
     .{ .name = "P2PSessionConnectFail_t", .T = raw.P2PSessionConnectFail_t, .uses_platform_pack = true },
     .{ .name = "GameConnectedChatLeave_t", .T = raw.GameConnectedChatLeave_t, .uses_platform_pack = true },
     .{ .name = "GSClientGroupStatus_t", .T = raw.GSClientGroupStatus_t, .uses_platform_pack = true },
+    .{ .name = "SteamNetConnectionStatusChangedCallback_t", .T = raw.SteamNetConnectionStatusChangedCallback_t, .uses_platform_pack = true },
+    .{ .name = "SteamNetworkingMessagesSessionRequest_t", .T = raw.SteamNetworkingMessagesSessionRequest_t, .uses_platform_pack = false },
+    .{ .name = "SteamNetworkingMessagesSessionFailed_t", .T = raw.SteamNetworkingMessagesSessionFailed_t, .uses_platform_pack = false },
+    .{ .name = "LobbyChatMsg_t", .T = raw.LobbyChatMsg_t, .uses_platform_pack = true },
+    .{ .name = "LobbyMatchList_t", .T = raw.LobbyMatchList_t, .uses_platform_pack = true },
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -101,7 +106,9 @@ fn emitStaticAssertCpp(gpa: std.mem.Allocator, pack: usize) ![]u8 {
     try w.writeAll("#include <cstddef>\n");
     try w.writeAll("#include <cstdint>\n");
     try w.writeAll("#include \"steam/steam_api.h\"\n");
-    try w.writeAll("#include \"steam/steam_gameserver.h\"\n\n");
+    try w.writeAll("#include \"steam/steam_gameserver.h\"\n");
+    try w.writeAll("#include \"steam/isteamnetworkingsockets.h\"\n");
+    try w.writeAll("#include \"steam/isteamnetworkingmessages.h\"\n\n");
 
     inline for (checked_structs) |entry| {
         const T = entry.T;

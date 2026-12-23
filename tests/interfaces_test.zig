@@ -1371,8 +1371,8 @@ test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and Game
     State.dummy_msg.m_pfnRelease = &State.msgReleaseFnPtr;
 
     const nm = client.networkingMessages();
-    try nm.acceptSessionWithUser(&id_a);
-    try nm.sendMessageToUser(&id_a, payload_data, 0, 2);
+    try std.testing.expect(try nm.acceptSessionWithUser(&id_a));
+    try nm.sendMessageToUser(&id_a, payload_data, steam.SendFlags.reliable, 2);
     try std.testing.expectEqual(@as(usize, 1), State.sent_messages);
 
     var recv_buf: [4]?*raw.SteamNetworkingMessage_t = @splat(null);
@@ -1399,8 +1399,25 @@ test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and Game
     failed_cb.m_info = session_info.info;
     try std.testing.expectEqualStrings("peer", steam.interfaces.NetworkingSockets.connectionDescription(&failed_cb.m_info));
     try std.testing.expectEqualStrings("ok", steam.interfaces.NetworkingSockets.connectionEndDebug(&failed_cb.m_info));
-    try nm.closeChannelWithUser(&id_a, 2);
-    try nm.closeSessionWithUser(&id_a);
+    try std.testing.expect(try nm.closeChannelWithUser(&id_a, 2));
+    try std.testing.expect(try nm.closeSessionWithUser(&id_a));
+
+    // Closing a non-existent session returns false rather than an error.
+    const FalseClose = struct {
+        fn close(_: *raw.ISteamNetworkingMessages, _: ?*const raw.SteamNetworkingIdentity) callconv(.c) bool {
+            return false;
+        }
+    };
+    base.vtable.SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser = &FalseClose.close;
+    try std.testing.expect(!(try nm.closeSessionWithUser(&id_a)));
+
+    // RelayNetworkStatus.debugMsg() slices up to NUL.
+    var relay_status = steam.RelayNetworkStatus{
+        .availability = .k_ESteamNetworkingAvailability_Current,
+        .details = std.mem.zeroes(raw.SteamRelayNetworkStatus_t),
+    };
+    @memcpy(relay_status.details.m_debugMsg[0..2], "ok");
+    try std.testing.expectEqualStrings("ok", relay_status.debugMsg());
 
     // CallbackId new variants.
     try std.testing.expectEqual(raw.LobbyChatMsg_t.callback_id, steam.CallbackId.lobby_chat_msg.toInt());

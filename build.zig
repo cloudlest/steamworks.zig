@@ -45,6 +45,11 @@ pub fn build(b: *std.Build) void {
             .{ .name = "raw", .module = raw_mod },
         },
     });
+    if (!dynamic_load) {
+        if (sdk_path) |sdk_root| {
+            linkSteamRedistModule(b, steamworks_mod, sdk_root, target.result);
+        }
+    }
 
     const lib = b.addLibrary(.{
         .linkage = .static,
@@ -78,11 +83,6 @@ pub fn build(b: *std.Build) void {
                 .root_module = ex_mod,
                 .use_llvm = use_llvm,
             });
-            if (!dynamic_load) {
-                if (sdk_path) |sdk_root| {
-                    linkSteamRedist(b, ex_exe, sdk_root, target.result);
-                }
-            }
             examples_step.dependOn(&ex_exe.step);
         } else {
             const ex_obj = b.addObject(.{
@@ -193,27 +193,38 @@ fn selectUseLlvm(target: std.Target, optimize: std.lang.Optimize) ?bool {
     return null;
 }
 
-fn linkSteamRedist(
+pub fn linkSteamRedist(
     b: *std.Build,
     compile: *std.Build.Step.Compile,
+    sdk_root: []const u8,
+    target: std.Target,
+) void {
+    linkSteamRedistModule(b, compile.root_module, sdk_root, target);
+}
+
+pub fn linkSteamRedistModule(
+    b: *std.Build,
+    mod: *std.Build.Module,
     sdk_root: []const u8,
     target: std.Target,
 ) void {
     switch (target.os.tag) {
         .linux => {
             const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "linux64" });
-            compile.root_module.addLibraryPath(.{ .cwd_relative = lib_dir });
-            compile.root_module.linkSystemLibrary("steam_api", .{});
+            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
+            mod.addRPath(.{ .cwd_relative = lib_dir });
+            mod.linkSystemLibrary("steam_api", .{});
         },
         .macos => {
             const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "osx" });
-            compile.root_module.addLibraryPath(.{ .cwd_relative = lib_dir });
-            compile.root_module.linkSystemLibrary("steam_api", .{});
+            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
+            mod.addRPath(.{ .cwd_relative = lib_dir });
+            mod.linkSystemLibrary("steam_api", .{});
         },
         .windows => {
             const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "win64" });
-            compile.root_module.addLibraryPath(.{ .cwd_relative = lib_dir });
-            compile.root_module.linkSystemLibrary("steam_api64", .{});
+            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
+            mod.linkSystemLibrary("steam_api64", .{});
         },
         else => {},
     }
