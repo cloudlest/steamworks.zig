@@ -28,7 +28,7 @@ pub const Inventory = struct {
         out_buf: []raw.SteamItemDetails_t,
     ) errors.SteamError![]raw.SteamItemDetails_t {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_GetResultItems orelse return error.NotAvailable;
-        var count: u32 = @intCast(out_buf.len);
+        var count: u32 = try errors.usizeToU32(out_buf.len);
         const ptr: ?*raw.SteamItemDetails_t = if (out_buf.len > 0) @ptrCast(out_buf.ptr) else null;
         if (!func(self.raw, result.toInt(), ptr, &count)) {
             if (count > out_buf.len) return error.BufferTooSmall;
@@ -64,13 +64,14 @@ pub const Inventory = struct {
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_GetResultItemProperty orelse return error.NotAvailable;
         if (out_buf.len == 0) return error.BufferTooSmall;
-        var size: u32 = @intCast(out_buf.len);
+        var size: u32 = try errors.usizeToU32(out_buf.len);
         const prop_ptr: ?[*:0]const u8 = if (property_name) |s| s.ptr else null;
         if (!func(self.raw, result.toInt(), item_index, prop_ptr, @ptrCast(out_buf.ptr), &size)) {
             if (size > out_buf.len) return error.BufferTooSmall;
             return error.Fail;
         }
-        return std.mem.sliceTo(out_buf[0..@min(@as(usize, size), out_buf.len)], 0);
+        if (size > out_buf.len) return error.TruncatedPayload;
+        return std.mem.sliceTo(out_buf[0..size], 0);
     }
 
     pub fn getResultTimestamp(self: Inventory, result: handles.InventoryResult) u32 {
@@ -108,7 +109,7 @@ pub const Inventory = struct {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_GetItemsByID orelse return error.NotAvailable;
         var raw_handle: raw.SteamInventoryResult_t = -1;
         const ptr: ?*const raw.SteamItemInstanceID_t = if (instance_ids.len > 0) @ptrCast(instance_ids.ptr) else null;
-        if (!func(self.raw, &raw_handle, ptr, @intCast(instance_ids.len))) return error.Fail;
+        if (!func(self.raw, &raw_handle, ptr, try errors.usizeToU32(instance_ids.len))) return error.Fail;
         const result = handles.InventoryResult.fromInt(raw_handle);
         if (!result.isValid()) return error.Fail;
         return result;
@@ -121,7 +122,7 @@ pub const Inventory = struct {
         out_buf: []u8,
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_SerializeResult orelse return error.NotAvailable;
-        var size: u32 = @intCast(out_buf.len);
+        var size: u32 = try errors.usizeToU32(out_buf.len);
         const ptr: ?*anyopaque = if (out_buf.len > 0) @ptrCast(out_buf.ptr) else null;
         if (!func(self.raw, result.toInt(), ptr, &size)) {
             if (size > out_buf.len) return error.BufferTooSmall;
@@ -134,7 +135,8 @@ pub const Inventory = struct {
     pub fn deserializeResult(self: Inventory, buffer: []const u8) errors.SteamError!handles.InventoryResult {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_DeserializeResult orelse return error.NotAvailable;
         var raw_handle: raw.SteamInventoryResult_t = -1;
-        if (!func(self.raw, &raw_handle, @ptrCast(buffer.ptr), @intCast(buffer.len), false)) return error.Fail;
+        const buffer_ptr: ?*const anyopaque = if (buffer.len > 0) @ptrCast(buffer.ptr) else null;
+        if (!func(self.raw, &raw_handle, buffer_ptr, try errors.usizeToU32(buffer.len), false)) return error.Fail;
         const result = handles.InventoryResult.fromInt(raw_handle);
         if (!result.isValid()) return error.Fail;
         return result;
@@ -152,7 +154,7 @@ pub const Inventory = struct {
         var raw_handle: raw.SteamInventoryResult_t = -1;
         const defs_ptr: ?*const raw.SteamItemDef_t = if (item_defs.len > 0) @ptrCast(item_defs.ptr) else null;
         const qty_ptr: ?*const u32 = if (quantities) |q| (if (q.len > 0) @ptrCast(q.ptr) else null) else null;
-        if (!func(self.raw, &raw_handle, defs_ptr, qty_ptr, @intCast(item_defs.len))) return error.Fail;
+        if (!func(self.raw, &raw_handle, defs_ptr, qty_ptr, try errors.usizeToU32(item_defs.len))) return error.Fail;
         const result = handles.InventoryResult.fromInt(raw_handle);
         if (!result.isValid()) return error.Fail;
         return result;
@@ -210,10 +212,10 @@ pub const Inventory = struct {
             &raw_handle,
             gen_defs_ptr,
             gen_qty_ptr,
-            @intCast(generate_defs.len),
+            try errors.usizeToU32(generate_defs.len),
             des_inst_ptr,
             des_qty_ptr,
-            @intCast(destroy_instances.len),
+            try errors.usizeToU32(destroy_instances.len),
         )) return error.Fail;
         const result = handles.InventoryResult.fromInt(raw_handle);
         if (!result.isValid()) return error.Fail;
@@ -257,7 +259,7 @@ pub const Inventory = struct {
         out_buf: []handles.ItemDefId,
     ) errors.SteamError![]handles.ItemDefId {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_GetItemDefinitionIDs orelse return error.NotAvailable;
-        var count: u32 = @intCast(out_buf.len);
+        var count: u32 = try errors.usizeToU32(out_buf.len);
         const raw_ptr: ?*raw.SteamItemDef_t = if (out_buf.len > 0) @ptrCast(out_buf.ptr) else null;
         if (!func(self.raw, raw_ptr, &count)) {
             if (count > out_buf.len) return error.BufferTooSmall;
@@ -291,13 +293,14 @@ pub const Inventory = struct {
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamInventory_GetItemDefinitionProperty orelse return error.NotAvailable;
         if (out_buf.len == 0) return error.BufferTooSmall;
-        var size: u32 = @intCast(out_buf.len);
+        var size: u32 = try errors.usizeToU32(out_buf.len);
         const prop_ptr: ?[*:0]const u8 = if (property_name) |s| s.ptr else null;
         if (!func(self.raw, item_def.toInt(), prop_ptr, @ptrCast(out_buf.ptr), &size)) {
             if (size > out_buf.len) return error.BufferTooSmall;
             return error.Fail;
         }
-        return std.mem.sliceTo(out_buf[0..@min(@as(usize, size), out_buf.len)], 0);
+        if (size > out_buf.len) return error.TruncatedPayload;
+        return std.mem.sliceTo(out_buf[0..size], 0);
     }
 
     pub fn requestPrices(self: Inventory) errors.SteamError!handles.ApiCall(raw.SteamInventoryRequestPricesResult_t) {
@@ -328,7 +331,7 @@ pub const Inventory = struct {
         const defs_ptr: ?*const raw.SteamItemDef_t = if (item_defs.len > 0) @ptrCast(item_defs.ptr) else null;
         const qty_ptr: ?*const u32 = if (quantities.len > 0) @ptrCast(quantities.ptr) else null;
         const call = handles.ApiCall(raw.SteamInventoryStartPurchaseResult_t).fromInt(
-            func(self.raw, defs_ptr, qty_ptr, @intCast(item_defs.len)),
+            func(self.raw, defs_ptr, qty_ptr, try errors.usizeToU32(item_defs.len)),
         );
         if (!call.isValid()) return error.Fail;
         return call;
