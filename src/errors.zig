@@ -148,6 +148,18 @@ pub const InitError = error{
     FailedGeneric,
 };
 
+pub fn usizeToU32(value: usize) SteamError!u32 {
+    return std.math.cast(u32, value) orelse error.ValueOutOfRange;
+}
+
+pub fn usizeToCInt(value: usize) SteamError!c_int {
+    return std.math.cast(c_int, value) orelse error.ValueOutOfRange;
+}
+
+pub fn u32ToCInt(value: u32) SteamError!c_int {
+    return std.math.cast(c_int, value) orelse error.ValueOutOfRange;
+}
+
 pub fn resultToError(result: raw.EResult) SteamError!void {
     return switch (@backingInt(result)) {
         1 => {},
