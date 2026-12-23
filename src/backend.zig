@@ -2,6 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const raw = @import("raw");
 const errors = @import("errors.zig");
+const DynLib = if (builtin.os.tag == .windows) WindowsDynLib else std.DynLib;
 
 pub const DynLibError = error{
     SteamNotFound,
@@ -23,7 +24,7 @@ pub const required_client_symbols = [_][:0]const u8{
 
 pub const Backend = struct {
     vtable: raw.VTable,
-    dynlib: ?std.DynLib = null,
+    dynlib: ?DynLib = null,
 
     pub fn linked() Backend {
         if (!raw.has_extern_links) {
@@ -46,7 +47,7 @@ pub const Backend = struct {
     /// Caller must call deinit() when finished to close the dynamic library handle.
     pub fn openDynLib(path_override: ?[]const u8) DynLibError!Backend {
         const lib_path = path_override orelse defaultLibraryName();
-        var lib = std.DynLib.open(lib_path) catch return error.SteamNotFound;
+        var lib = DynLib.open(lib_path) catch return error.SteamNotFound;
         errdefer lib.close();
 
         var vtable: raw.VTable = .{};
@@ -88,13 +89,13 @@ fn FieldFnType(comptime field_name: []const u8) type {
 fn defaultLibraryName() []const u8 {
     return switch (builtin.os.tag) {
         .linux => "libsteam_api.so",
-        .macos => "libsteam_api.dylib",
+        .macos => "@loader_path/libsteam_api.dylib",
         .windows => "steam_api64.dll",
         else => "libsteam_api.so",
     };
 }
 
-fn populateVTableFromDynLib(lib: *std.DynLib, vtable: *raw.VTable) DynLibError!void {
+fn populateVTableFromDynLib(lib: *DynLib, vtable: *raw.VTable) DynLibError!void {
     @setEvalBranchQuota(500_000);
     const info = @typeInfo(raw.VTable).@"struct";
 
@@ -117,3 +118,37 @@ fn isRequiredClientSymbol(comptime name: []const u8) bool {
     }
     return false;
 }
+
+const WindowsDynLib = struct {
+    const windows = std.os.windows;
+    const search_default_dirs = 0x00001000;
+    const search_dll_load_dir = 0x00000100;
+
+    handle: windows.HMODULE,
+
+    extern "kernel32" fn LoadLibraryExW([*:0]const u16, ?windows.HANDLE, windows.DWORD) callconv(.winapi) ?windows.HMODULE;
+    extern "kernel32" fn GetProcAddress(windows.HMODULE, [*:0]const u8) callconv(.winapi) ?windows.FARPROC;
+    extern "kernel32" fn FreeLibrary(windows.HMODULE) callconv(.winapi) windows.BOOL;
+
+    fn open(path: []const u8) !WindowsDynLib {
+        if (std.mem.indexOfScalar(u8, path, 0) != null) return error.SteamNotFound;
+        const allocator = std.heap.page_allocator;
+        const wide_path = try std.unicode.wtf8ToWtf16LeAllocZ(allocator, path);
+        defer allocator.free(wide_path);
+        std.mem.replaceScalar(u16, wide_path, '/', '\\');
+
+        const flags: windows.DWORD = if (std.fs.path.isAbsoluteWindows(path))
+            search_default_dirs | search_dll_load_dir
+        else
+            search_default_dirs;
+        return .{ .handle = LoadLibraryExW(wide_path.ptr, null, flags) orelse return error.SteamNotFound };
+    }
+
+    fn lookup(self: *const WindowsDynLib, comptime T: type, name: [:0]const u8) ?T {
+        return @ptrCast(GetProcAddress(self.handle, name.ptr) orelse return null);
+    }
+
+    fn close(self: *const WindowsDynLib) void {
+        _ = FreeLibrary(self.handle);
+    }
+};

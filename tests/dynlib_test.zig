@@ -8,12 +8,14 @@ test "openDynLib returns SteamNotFound for missing library path" {
 }
 
 test "openDynLib returns MissingSymbol for shared library without Steam exports" {
-    if (builtin.os.tag != .linux) return error.SkipZigTest;
-
-    const candidates = [_][]const u8{
-        "libc.so.6",
-        "/lib/x86_64-linux-gnu/libc.so.6",
-        "/usr/lib/x86_64-linux-gnu/libc.so.6",
+    const candidates: []const []const u8 = switch (builtin.os.tag) {
+        .linux => &.{
+            "libc.so.6",
+            "/lib/x86_64-linux-gnu/libc.so.6",
+            "/usr/lib/x86_64-linux-gnu/libc.so.6",
+        },
+        .windows => &.{"kernel32.dll"},
+        else => return error.SkipZigTest,
     };
 
     for (candidates) |path| {
