@@ -7,6 +7,9 @@ const dispatch = @import("Dispatch.zig");
 const Utils = @import("interfaces/Utils.zig").Utils;
 const NetworkingSockets = @import("interfaces/NetworkingSockets.zig").NetworkingSockets;
 const NetworkingUtils = @import("interfaces/NetworkingUtils.zig").NetworkingUtils;
+const NetworkingMessages = @import("interfaces/NetworkingMessages.zig").NetworkingMessages;
+const GameServerApi = @import("interfaces/GameServerApi.zig").GameServerApi;
+const GameServerStats = @import("interfaces/GameServerStats.zig").GameServerStats;
 
 pub const Backend = backend_mod.Backend;
 
@@ -27,6 +30,7 @@ pub const GameServer = struct {
     pipe: handles.SteamPipe,
     user_handle: handles.SteamUserHandle,
     steam_client: *raw.ISteamClient,
+    warnings_hooked: bool = false,
 
     /// Initializes the Steamworks dedicated server runtime and enables ManualDispatch on the server pipe.
     /// Caller must call deinit() to shut down the dedicated server cleanly.
@@ -97,6 +101,13 @@ pub const GameServer = struct {
     pub fn deinit(self: *GameServer) void {
         const active = self.backend();
 
+        if (self.warnings_hooked) {
+            if (active.vtable.SteamAPI_ISteamClient_SetWarningMessageHook) |set_hook| {
+                set_hook(self.steam_client, null);
+            }
+            self.warnings_hooked = false;
+        }
+
         if (active.vtable.SteamGameServer_Shutdown) |shutdown_fn| {
             shutdown_fn();
         }
@@ -105,6 +116,13 @@ pub const GameServer = struct {
             b.deinit();
             self.owned_backend = null;
         }
+    }
+
+    pub fn setWarningMessageHook(self: *GameServer, hook: raw.SteamAPIWarningMessageHook_t) void {
+        const active = self.backend();
+        const set_hook = active.vtable.SteamAPI_ISteamClient_SetWarningMessageHook orelse return;
+        set_hook(self.steam_client, hook);
+        self.warnings_hooked = hook != null;
     }
 
     pub fn backend(self: *const GameServer) *const Backend {
@@ -142,11 +160,52 @@ pub const GameServer = struct {
         return .{ .raw = ptr, .backend = active };
     }
 
+    pub fn networkingSockets(self: *const GameServer) NetworkingSockets {
+        return self.getNetworkingSockets().?;
+    }
+
     pub fn getNetworkingUtils(self: *const GameServer) ?NetworkingUtils {
         const active = self.backend();
         const get_fn = @field(active.vtable, raw.ISteamNetworkingUtils.global_accessor_name) orelse return null;
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
+    }
+
+    pub fn networkingUtils(self: *const GameServer) NetworkingUtils {
+        return self.getNetworkingUtils().?;
+    }
+
+    pub fn getNetworkingMessages(self: *const GameServer) ?NetworkingMessages {
+        const active = self.backend();
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingMessages.gameserver_accessor_name) orelse return null;
+        const ptr = get_fn() orelse return null;
+        return .{ .raw = ptr, .backend = active };
+    }
+
+    pub fn networkingMessages(self: *const GameServer) NetworkingMessages {
+        return self.getNetworkingMessages().?;
+    }
+
+    pub fn getGameServer(self: *const GameServer) ?GameServerApi {
+        const active = self.backend();
+        const get_fn = @field(active.vtable, raw.ISteamGameServer.gameserver_accessor_name) orelse return null;
+        const ptr = get_fn() orelse return null;
+        return .{ .raw = ptr, .backend = active };
+    }
+
+    pub fn gameServer(self: *const GameServer) GameServerApi {
+        return self.getGameServer().?;
+    }
+
+    pub fn getGameServerStats(self: *const GameServer) ?GameServerStats {
+        const active = self.backend();
+        const get_fn = @field(active.vtable, raw.ISteamGameServerStats.gameserver_accessor_name) orelse return null;
+        const ptr = get_fn() orelse return null;
+        return .{ .raw = ptr, .backend = active };
+    }
+
+    pub fn gameServerStats(self: *const GameServer) GameServerStats {
+        return self.getGameServerStats().?;
     }
 };
 

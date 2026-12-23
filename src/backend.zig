@@ -23,12 +23,7 @@ pub const required_client_symbols = [_][:0]const u8{
 
 pub const Backend = struct {
     vtable: raw.VTable,
-    dynlib: ?LibraryHandle = null,
-
-    const LibraryHandle = if (builtin.os.tag == .windows)
-        *anyopaque
-    else
-        std.DynLib;
+    dynlib: ?std.DynLib = null,
 
     pub fn linked() Backend {
         if (!raw.has_extern_links) {
@@ -50,10 +45,6 @@ pub const Backend = struct {
     /// Loads the Steamworks shared library at runtime and populates the VTable via symbol lookup.
     /// Caller must call deinit() when finished to close the dynamic library handle.
     pub fn openDynLib(path_override: ?[]const u8) DynLibError!Backend {
-        if (builtin.os.tag == .windows) {
-            return error.SteamNotFound;
-        }
-
         const lib_path = path_override orelse defaultLibraryName();
         var lib = std.DynLib.open(lib_path) catch return error.SteamNotFound;
         errdefer lib.close();
@@ -68,11 +59,9 @@ pub const Backend = struct {
     }
 
     pub fn deinit(self: *Backend) void {
-        if (builtin.os.tag != .windows) {
-            if (self.dynlib) |*lib| {
-                lib.close();
-                self.dynlib = null;
-            }
+        if (self.dynlib) |*lib| {
+            lib.close();
+            self.dynlib = null;
         }
     }
 
