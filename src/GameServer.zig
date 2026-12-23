@@ -31,6 +31,7 @@ pub const GameServer = struct {
     user_handle: handles.SteamUserHandle,
     steam_client: *raw.ISteamClient,
     warnings_hooked: bool = false,
+    deinitialized: bool = false,
 
     /// Initializes the Steamworks dedicated server runtime and enables ManualDispatch on the server pipe.
     /// Caller must call deinit() to shut down the dedicated server cleanly.
@@ -99,6 +100,8 @@ pub const GameServer = struct {
     }
 
     pub fn deinit(self: *GameServer) void {
+        if (self.deinitialized) return;
+        self.deinitialized = true;
         const active = self.backend();
 
         if (self.warnings_hooked) {

@@ -696,6 +696,7 @@ test "Client lifecycle handles RestartRequired, NoSteamClient, SteamErrMsg, warn
     try std.testing.expect(MockState.warning_hook != null);
 
     client.deinit();
+    client.deinit();
     try std.testing.expectEqual(@as(usize, 1), MockState.shutdown_count);
     try std.testing.expect(MockState.warning_hook == null);
 }
@@ -713,6 +714,7 @@ test "GameServer lifecycle initializes pipe and shuts down cleanly" {
     try std.testing.expectEqual(@as(i32, 44), server.user_handle.toInt());
     try std.testing.expectEqual(@as(u32, 480), server.utils().getAppId().toInt());
 
+    server.deinit();
     server.deinit();
     try std.testing.expectEqual(@as(usize, 1), MockState.gs_shutdown_count);
 }

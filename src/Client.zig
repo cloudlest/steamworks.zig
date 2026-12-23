@@ -42,6 +42,7 @@ pub const Client = struct {
     user_handle: handles.SteamUserHandle,
     steam_client: *raw.ISteamClient,
     warnings_hooked: bool = false,
+    deinitialized: bool = false,
 
     /// Initializes the Steamworks client, enables ManualDispatch, and resolves ISteamClient directly via SteamInternal_CreateInterface.
     /// Caller must call deinit() to shut down the Steamworks API cleanly.
@@ -122,6 +123,8 @@ pub const Client = struct {
     }
 
     pub fn deinit(self: *Client) void {
+        if (self.deinitialized) return;
+        self.deinitialized = true;
         const active = self.backend();
 
         if (self.warnings_hooked) {
