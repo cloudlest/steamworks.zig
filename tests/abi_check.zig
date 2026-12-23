@@ -1,6 +1,5 @@
 const std = @import("std");
 const raw = @import("raw");
-const abi_options = @import("abi_options");
 
 const abi_targets = [_]struct { triple: []const u8, pack: usize }{
     .{ .triple = "x86_64-linux-gnu", .pack = 4 },
@@ -41,7 +40,11 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
 
-    const sdk_root = abi_options.steamworks_sdk orelse {
+    var args = try init.minimal.args.iterateAllocator(gpa);
+    defer args.deinit();
+    _ = args.next();
+
+    const sdk_root = args.next() orelse {
         std.log.info(
             "Skipping C++ ABI check because -Dsteamworks_sdk=/path/to/sdk was not provided.",
             .{},

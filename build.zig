@@ -4,10 +4,10 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const sdk_path = b.option(
-        []const u8,
+    const sdk_root = b.option(
+        std.Build.LazyPath,
         "steamworks_sdk",
-        "Path to the local Steamworks SDK root directory",
+        "Steamworks SDK root containing public/steam and redistributable_bin",
     );
     const dynamic_load = b.option(
         bool,
@@ -28,7 +28,19 @@ pub fn build(b: *std.Build) void {
         .root_module = gen_mod,
     });
 
-    const raw_zig = addGenStep(b, gen_exe, sdk_path, if (dynamic_load) "vtable" else "extern");
+    const sdk_headers = if (sdk_root) |root| b.addWriteFiles().addCopyDirectory(
+        root.path(b, "public/steam"),
+        "steam",
+        .{ .include_extensions = &.{ ".h", ".json" } },
+    ) else null;
+    const raw_zig = if (sdk_headers) |headers|
+        addGenStep(b, gen_exe, headers, if (dynamic_load) "vtable" else "extern")
+    else blk: {
+        const fail_step = b.addFail("steamworks_sdk is required (pass -Dsteamworks_sdk=/path/to/sdk or .steamworks_sdk in b.dependency)");
+        const missing_raw = b.addWriteFiles();
+        missing_raw.step.dependOn(&fail_step.step);
+        break :blk missing_raw.add("raw.zig", "");
+    };
     const raw_mod = b.createModule(.{
         .root_source_file = raw_zig,
         .target = target,
@@ -45,9 +57,18 @@ pub fn build(b: *std.Build) void {
             .{ .name = "raw", .module = raw_mod },
         },
     });
-    if (!dynamic_load) {
-        if (sdk_path) |sdk_root| {
-            linkSteamRedistModule(b, steamworks_mod, sdk_root, target.result);
+    if (sdk_root) |root| {
+        if (SteamRedist.find(b, root, target.result)) |redist| {
+            redist.configure(b, steamworks_mod, dynamic_load);
+
+            const files = b.addWriteFiles();
+            _ = files.addCopyFile(redist.directory.path(b, redist.filename), redist.filename);
+            b.addNamedLazyPath("steamworks_runtime", files.getDirectory());
+            b.installDirectory(.{
+                .source_dir = files.getDirectory(),
+                .install_dir = .bin,
+                .install_subdir = "",
+            });
         }
     }
 
@@ -77,13 +98,14 @@ pub fn build(b: *std.Build) void {
             },
         });
 
-        if (dynamic_load or sdk_path != null) {
+        if (dynamic_load or sdk_root != null) {
             const ex_exe = b.addExecutable(.{
                 .name = example.name,
                 .root_module = ex_mod,
                 .use_llvm = use_llvm,
             });
             examples_step.dependOn(&ex_exe.step);
+            if (sdk_root != null) b.installArtifact(ex_exe);
         } else {
             const ex_obj = b.addObject(.{
                 .name = example.name,
@@ -96,10 +118,12 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(examples_step);
 
     // Unit tests run against MockBackend and std.DynLib without requiring a local Steamworks redistributable.
-    const test_raw_zig = if (dynamic_load)
+    const test_raw_zig = if (dynamic_load and sdk_headers != null)
         raw_zig
+    else if (sdk_headers) |headers|
+        addGenStep(b, gen_exe, headers, "vtable")
     else
-        addGenStep(b, gen_exe, sdk_path, "vtable");
+        addFixtureGenStep(b, gen_exe, "vtable");
 
     const test_raw_mod = b.createModule(.{
         .root_source_file = test_raw_zig,
@@ -142,16 +166,12 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_unit_tests.step);
 
     const abi_step = b.step("test-abi", "Run opt-in C++ static_assert ABI verification across Linux, macOS, and Windows");
-    const abi_options = b.addOptions();
-    abi_options.addOption(?[]const u8, "steamworks_sdk", sdk_path);
-
     const abi_mod = b.createModule(.{
         .root_source_file = b.path("tests/abi_check.zig"),
         .target = b.graph.host,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "raw", .module = test_raw_mod },
-            .{ .name = "abi_options", .module = abi_options.createModule() },
         },
     });
     const abi_exe = b.addExecutable(.{
@@ -159,30 +179,38 @@ pub fn build(b: *std.Build) void {
         .root_module = abi_mod,
     });
     const run_abi = b.addRunArtifact(abi_exe);
+    if (sdk_root) |root| run_abi.addDirectoryArg2(root, .{});
     abi_step.dependOn(&run_abi.step);
 }
 
 fn addGenStep(
     b: *std.Build,
     gen_exe: *std.Build.Step.Compile,
-    sdk_path: ?[]const u8,
+    sdk_headers: std.Build.LazyPath,
     mode: []const u8,
 ) std.Build.LazyPath {
     const gen_run = b.addRunArtifact(gen_exe);
     gen_run.addArg("--input");
-    if (sdk_path) |sdk_root| {
-        const json_path = b.pathJoin(&.{ sdk_root, "public", "steam", "steam_api.json" });
-        gen_run.addFileArg(.{ .cwd_relative = json_path });
-
-        const headers_dir = b.pathJoin(&.{ sdk_root, "public", "steam" });
-        gen_run.addArgs(&.{ "--headers-dir", headers_dir });
-    } else {
-        gen_run.addFileArg(b.path("tests/fixtures/mini_steam_api.json"));
-    }
+    gen_run.addFileArg2(sdk_headers.path(b, "steam_api.json"), .{});
+    gen_run.addArg("--headers-dir");
+    gen_run.addDirectoryArg2(sdk_headers, .{});
 
     gen_run.addArgs(&.{ "--mode", mode });
     gen_run.addArg("--output");
-    return gen_run.addOutputFileArg("raw.zig");
+    return gen_run.addOutputFileArg2("raw.zig", .{});
+}
+
+fn addFixtureGenStep(
+    b: *std.Build,
+    gen_exe: *std.Build.Step.Compile,
+    mode: []const u8,
+) std.Build.LazyPath {
+    const gen_run = b.addRunArtifact(gen_exe);
+    gen_run.addArg("--input");
+    gen_run.addFileArg2(b.path("tests/fixtures/mini_steam_api.json"), .{});
+    gen_run.addArgs(&.{ "--mode", mode });
+    gen_run.addArg("--output");
+    return gen_run.addOutputFileArg2("raw.zig", .{});
 }
 
 fn selectUseLlvm(target: std.Target, optimize: std.lang.Optimize) ?bool {
@@ -196,7 +224,7 @@ fn selectUseLlvm(target: std.Target, optimize: std.lang.Optimize) ?bool {
 pub fn linkSteamRedist(
     b: *std.Build,
     compile: *std.Build.Step.Compile,
-    sdk_root: []const u8,
+    sdk_root: std.Build.LazyPath,
     target: std.Target,
 ) void {
     linkSteamRedistModule(b, compile.root_module, sdk_root, target);
@@ -205,27 +233,47 @@ pub fn linkSteamRedist(
 pub fn linkSteamRedistModule(
     b: *std.Build,
     mod: *std.Build.Module,
-    sdk_root: []const u8,
+    sdk_root: std.Build.LazyPath,
     target: std.Target,
 ) void {
-    switch (target.os.tag) {
-        .linux => {
-            const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "linux64" });
-            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
-            mod.addRPath(.{ .cwd_relative = lib_dir });
-            mod.linkSystemLibrary("steam_api", .{});
-        },
-        .macos => {
-            const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "osx" });
-            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
-            mod.addRPath(.{ .cwd_relative = lib_dir });
-            mod.linkSystemLibrary("steam_api", .{});
-        },
-        .windows => {
-            const lib_dir = b.pathJoin(&.{ sdk_root, "redistributable_bin", "win64" });
-            mod.addLibraryPath(.{ .cwd_relative = lib_dir });
-            mod.linkSystemLibrary("steam_api64", .{});
-        },
-        else => {},
-    }
+    if (SteamRedist.find(b, sdk_root, target)) |redist| redist.configure(b, mod, false);
 }
+
+const SteamRedist = struct {
+    directory: std.Build.LazyPath,
+    filename: []const u8,
+    import_library: ?[]const u8 = null,
+    rpath: ?[]const u8 = null,
+
+    fn find(b: *std.Build, sdk_root: std.Build.LazyPath, target: std.Target) ?SteamRedist {
+        const bin = sdk_root.path(b, "redistributable_bin");
+        return switch (target.os.tag) {
+            .linux => .{
+                .directory = bin.path(b, switch (target.cpu.arch) {
+                    .x86_64 => "linux64",
+                    .aarch64 => "linuxarm64",
+                    .x86 => "linux32",
+                    else => return null,
+                }),
+                .filename = "libsteam_api.so",
+                .rpath = "$ORIGIN",
+            },
+            .macos => .{
+                .directory = bin.path(b, "osx"),
+                .filename = "libsteam_api.dylib",
+                .rpath = "@loader_path",
+            },
+            .windows => if (target.cpu.arch == .x86_64) .{
+                .directory = bin.path(b, "win64"),
+                .filename = "steam_api64.dll",
+                .import_library = "steam_api64.lib",
+            } else null,
+            else => null,
+        };
+    }
+
+    fn configure(self: SteamRedist, b: *std.Build, mod: *std.Build.Module, dynamic_load: bool) void {
+        if (!dynamic_load) mod.addObjectFile(self.directory.path(b, self.import_library orelse self.filename));
+        if (self.rpath) |rpath| mod.addRPathSpecial(rpath);
+    }
+};
