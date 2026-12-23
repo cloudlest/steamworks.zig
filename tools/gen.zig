@@ -538,9 +538,14 @@ fn emitFlatBindings(
         flat_fns.deinit(gpa);
     }
 
+    var seen_names = std.StringHashMap(void).init(gpa);
+    defer seen_names.deinit();
+
     for (core_flat_fns) |core_fn| {
+        const owned_name = try gpa.dupe(u8, core_fn.name);
+        try seen_names.put(owned_name, {});
         try flat_fns.append(gpa, .{
-            .name = try gpa.dupe(u8, core_fn.name),
+            .name = owned_name,
             .params = try gpa.dupe(u8, core_fn.params),
             .ret = try gpa.dupe(u8, core_fn.ret),
         });
@@ -555,6 +560,8 @@ fn emitFlatBindings(
             for (methods) |method| {
                 if (method != .object) continue;
                 const flat_name = getString(method.object, "methodname_flat") orelse continue;
+                if (seen_names.contains(flat_name)) continue;
+
                 const ret_c = getString(method.object, "returntype") orelse "void";
                 const params = getArray(method.object, "params") orelse &.{};
 
@@ -575,9 +582,11 @@ fn emitFlatBindings(
 
                 const ret_zig = try mapCTypeAlloc(gpa, ret_c, .return_type);
                 const params_owned = try param_buf.toOwnedSlice();
+                const owned_name = try gpa.dupe(u8, flat_name);
 
+                try seen_names.put(owned_name, {});
                 try flat_fns.append(gpa, .{
-                    .name = try gpa.dupe(u8, flat_name),
+                    .name = owned_name,
                     .params = params_owned,
                     .ret = ret_zig,
                 });
@@ -690,6 +699,19 @@ fn mapCTypeAlloc(gpa: Allocator, c_type_raw: []const u8, ctx: TypeContext) ![]u8
             defer gpa.free(elem_zig);
             return gpa.print("[{s}]{s}", .{ count_str, elem_zig });
         }
+    }
+
+    if (std.mem.endsWith(u8, c_type, "**")) {
+        const inner_raw = std.mem.trim(u8, c_type[0 .. c_type.len - 2], " \t");
+        if (std.mem.startsWith(u8, inner_raw, "const ")) {
+            const base_c = std.mem.trim(u8, inner_raw["const ".len..], " \t");
+            const base_zig = try mapCTypeAlloc(gpa, base_c, .value);
+            defer gpa.free(base_zig);
+            return gpa.print("?[*]?*const {s}", .{base_zig});
+        }
+        const base_zig = try mapCTypeAlloc(gpa, inner_raw, .value);
+        defer gpa.free(base_zig);
+        return gpa.print("?[*]?*{s}", .{base_zig});
     }
 
     if (std.mem.endsWith(u8, c_type, "*")) {
