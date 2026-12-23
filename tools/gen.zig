@@ -201,7 +201,7 @@ const core_flat_fns = [_]CoreFlatFn{
     },
     .{
         .name = "SteamInternal_GameServer_Init_V2",
-        .params = "unIP: u32, usGamePort: u16, usQueryPort: u16, eServerMode: EServerMode, pchVersionString: [*:0]const u8, pOutErrMsg: ?*SteamErrMsg",
+        .params = "unIP: u32, usGamePort: u16, usQueryPort: u16, eServerMode: EServerMode, pchVersionString: [*:0]const u8, pszInternalCheckInterfaceVersions: ?[*:0]const u8, pOutErrMsg: ?*SteamErrMsg",
         .ret = "ESteamAPIInitResult",
     },
     .{

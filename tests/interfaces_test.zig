@@ -111,8 +111,10 @@ const MockState = struct {
         _: u16,
         _: raw.EServerMode,
         _: [*:0]const u8,
+        check_versions: ?[*:0]const u8,
         out_err: ?*raw.SteamErrMsg,
     ) callconv(.c) raw.ESteamAPIInitResult {
+        if (check_versions == null) return .k_ESteamAPIInitResult_VersionMismatch;
         if (out_err) |buf| {
             copyCString(buf, init_err_text);
         }

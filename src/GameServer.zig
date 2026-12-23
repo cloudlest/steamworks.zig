@@ -55,6 +55,7 @@ pub const GameServer = struct {
             options.query_port,
             options.server_mode,
             options.version_string.ptr,
+            game_server_check_interface_versions.ptr,
             &err_msg,
         );
 
@@ -147,4 +148,29 @@ pub const GameServer = struct {
         const ptr = get_fn() orelse return null;
         return .{ .raw = ptr, .backend = active };
     }
+};
+
+const game_server_check_interface_versions: [:0]const u8 = blk: {
+    const names = [_][]const u8{
+        "ISteamUtils",
+        "ISteamNetworkingUtils",
+        "ISteamGameServer",
+        "ISteamGameServerStats",
+        "ISteamHTTP",
+        "ISteamInventory",
+        "ISteamNetworking",
+        "ISteamNetworkingMessages",
+        "ISteamNetworkingSockets",
+        "ISteamUGC",
+    };
+    var out: [:0]const u8 = "";
+    for (names) |name| {
+        if (@hasDecl(raw, name)) {
+            const Iface = @field(raw, name);
+            if (@hasDecl(Iface, "interface_version")) {
+                out = out ++ Iface.interface_version ++ "\x00";
+            }
+        }
+    }
+    break :blk out;
 };
