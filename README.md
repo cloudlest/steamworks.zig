@@ -1,12 +1,16 @@
-<h1 align="center">steamworks.zig</h1>
+<div align="center">
 
-<p align="center">A Zig wrapper for the Steamworks SDK.</p>
+# steamworks.zig
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Zig-0.17.1%2B-f7a41d?logo=zig&logoColor=white" alt="Zig 0.17.1 or newer">
-</p>
+**A Zig wrapper for the Steamworks SDK.**
 
-`steamworks.zig` wraps the Steamworks SDK with Zig interfaces, handles, callback dispatch, and API call tracking. The SDK declarations are generated from your local Steamworks SDK, so the bindings follow the SDK version you build against.
+[![Zig 0.17.1+](https://img.shields.io/badge/Zig-0.17.1%2B-f7a41d?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org/)
+[![Bindings](https://img.shields.io/badge/bindings-generated-f7a41d?style=flat-square)](#build-this-repository)
+[![License](https://img.shields.io/badge/license-MIT-f7a41d?style=flat-square)](LICENSE)
+
+steamworks.zig wraps the Steamworks SDK with Zig interfaces, typed handles, callback dispatch, and API call tracking. The SDK declarations are generated from your local Steamworks SDK, so the bindings follow the SDK version you build against.
+
+</div>
 
 ## Requirements
 
