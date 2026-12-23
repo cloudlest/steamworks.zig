@@ -815,7 +815,7 @@ test "Tier 1 interfaces: User, Friends, UserStats, Apps, RemoteStorage, Utils" {
     try std.testing.expectEqual(@as(usize, 11), rs.getFileSize("save.dat"));
 
     var small_rs_buf: [4]u8 = undefined;
-    try std.testing.expectError(error.BufferTooSmall, rs.fileRead("save.dat", &small_rs_buf));
+    try std.testing.expectEqualStrings("hell", try rs.fileRead("save.dat", &small_rs_buf));
 
     var rs_buf: [32]u8 = undefined;
     const read_slice = try rs.fileRead("save.dat", &rs_buf);

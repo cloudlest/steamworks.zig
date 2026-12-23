@@ -46,7 +46,7 @@ pub const RemoteStorage = struct {
     pub fn fileWrite(self: RemoteStorage, file_name: [:0]const u8, data: []const u8) errors.SteamError!void {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileWrite orelse return error.NotAvailable;
         const data_ptr: ?*const anyopaque = if (data.len > 0) @ptrCast(data.ptr) else null;
-        if (!func(self.raw, file_name.ptr, data_ptr, @intCast(data.len))) {
+        if (!func(self.raw, file_name.ptr, data_ptr, try errors.usizeToCInt(data.len))) {
             return error.Fail;
         }
     }
@@ -54,9 +54,8 @@ pub const RemoteStorage = struct {
     /// Reads up to buf.len bytes from Steam Cloud into caller-owned buf and returns the populated slice.
     pub fn fileRead(self: RemoteStorage, file_name: [:0]const u8, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileRead orelse return error.NotAvailable;
-        const file_size = self.getFileSize(file_name);
-        if (file_size > buf.len) return error.BufferTooSmall;
-        const read_bytes = func(self.raw, file_name.ptr, @ptrCast(buf.ptr), @intCast(buf.len));
+        const data_ptr: ?*anyopaque = if (buf.len > 0) @ptrCast(buf.ptr) else null;
+        const read_bytes = func(self.raw, file_name.ptr, data_ptr, try errors.usizeToCInt(buf.len));
         if (read_bytes < 0) return error.Fail;
         const count: usize = @intCast(read_bytes);
         if (count > buf.len) return error.BufferTooSmall;
@@ -90,7 +89,7 @@ pub const RemoteStorage = struct {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileWriteAsync orelse return error.NotAvailable;
         const data_ptr: ?*const anyopaque = if (data.len > 0) @ptrCast(data.ptr) else null;
         const call = handles.ApiCall(raw.RemoteStorageFileWriteAsyncComplete_t).fromInt(
-            func(self.raw, file_name.ptr, data_ptr, @intCast(data.len)),
+            func(self.raw, file_name.ptr, data_ptr, try errors.usizeToU32(data.len)),
         );
         if (!call.isValid()) return error.Fail;
         return call;
@@ -110,14 +109,16 @@ pub const RemoteStorage = struct {
         return call;
     }
 
-    /// Copies the completed async read payload into caller-owned buf.
+    /// Copies the requested number of bytes from a completed async read into buf.
     pub fn fileReadAsyncComplete(
         self: RemoteStorage,
         read_call: handles.ApiCall(raw.RemoteStorageFileReadAsyncComplete_t),
         buf: []u8,
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileReadAsyncComplete orelse return error.NotAvailable;
-        if (!func(self.raw, read_call.toInt(), @ptrCast(buf.ptr), @intCast(buf.len))) {
+        const bytes_to_read = try errors.usizeToU32(buf.len);
+        const buffer_ptr: ?*anyopaque = if (buf.len > 0) @ptrCast(buf.ptr) else null;
+        if (!func(self.raw, read_call.toInt(), buffer_ptr, bytes_to_read)) {
             return error.Fail;
         }
         return buf;
@@ -175,8 +176,9 @@ pub const RemoteStorage = struct {
     /// Returned name slice points into Steam-owned memory and may be invalidated by subsequent Steam calls.
     pub fn getFileNameAndSize(self: RemoteStorage, index: usize) ?FileEntry {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_GetFileNameAndSize orelse return null;
+        const index_i32 = std.math.cast(c_int, index) orelse return null;
         var size: i32 = 0;
-        const ptr = func(self.raw, @intCast(index), &size) orelse return null;
+        const ptr = func(self.raw, index_i32, &size) orelse return null;
         return .{
             .name = std.mem.span(ptr),
             .size_bytes = if (size > 0) @intCast(size) else 0,
