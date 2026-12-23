@@ -29,6 +29,13 @@ pub const chat_instance_flag_clan: u20 = 0x80000;
 pub const chat_instance_flag_lobby: u20 = 0x40000;
 pub const chat_instance_flag_mms_lobby: u20 = 0x20000;
 
+pub const GameIdType = enum(u8) {
+    app = 0,
+    game_mod = 1,
+    shortcut = 2,
+    _,
+};
+
 pub const SteamId = enum(u64) {
     invalid = 0,
     _,
@@ -73,13 +80,18 @@ pub const SteamId = enum(u64) {
     }
 
     pub fn isValid(self: SteamId) bool {
-        if (self == .invalid) return false;
-        if (self.universe() == .invalid) return false;
-        if (self.accountType() == .invalid) return false;
-        if (self.accountType() == .individual and (self.accountId() == 0 or self.instance() > 4)) {
-            return false;
+        const account_type = self.accountType();
+        const universe_value = self.universe();
+
+        if (@backingInt(account_type) == 0 or @backingInt(account_type) >= 11) return false;
+        if (@backingInt(universe_value) == 0 or @backingInt(universe_value) >= 5) return false;
+
+        switch (account_type) {
+            .individual => return self.accountId() != 0 and self.instance() == 1,
+            .clan => return self.accountId() != 0 and self.instance() == 0,
+            .game_server => return self.accountId() != 0,
+            else => return true,
         }
-        return true;
     }
 
     pub fn isIndividual(self: SteamId) bool {
@@ -134,11 +146,45 @@ pub const GameId = enum(u64) {
     }
 
     pub fn appId(self: GameId) AppId {
-        return AppId.fromInt(@truncate(self.toInt() & 0x00FF_FFFF));
+        return if (self.isShortcut())
+            AppId.fromInt(@truncate(self.toInt() >> 32))
+        else
+            AppId.fromInt(@truncate(self.toInt() & 0x00FF_FFFF));
+    }
+
+    pub fn gameIdType(self: GameId) GameIdType {
+        return @fromBackingInt(@intCast(@as(u8, @truncate(self.toInt() >> 24))));
+    }
+
+    pub fn modId(self: GameId) u32 {
+        if (self.isShortcut()) return 0;
+        return @truncate(self.toInt() >> 32);
+    }
+
+    pub fn isMod(self: GameId) bool {
+        return self.gameIdType() == .game_mod;
+    }
+
+    pub fn isShortcut(self: GameId) bool {
+        return self.gameIdType() == .shortcut;
+    }
+
+    pub fn isSteamApp(self: GameId) bool {
+        return self.gameIdType() == .app;
     }
 
     pub fn isValid(self: GameId) bool {
-        return self != .invalid;
+        const app_id = @as(u32, @truncate(self.toInt() & 0x00FF_FFFF));
+        const mod_id = @as(u32, @truncate(self.toInt() >> 32));
+
+        return switch (self.gameIdType()) {
+            .app => app_id != 0,
+            .game_mod => app_id != 0 and (mod_id & 0x8000_0000) != 0,
+            .shortcut => app_id == 0 and
+                (mod_id & 0x8000_0000) != 0 and
+                mod_id >= (0x8000_0000 | 5000),
+            _ => false,
+        };
     }
 };
 
@@ -351,7 +397,7 @@ pub const AnalogActionHandle = enum(u64) {
 };
 
 pub const UgcQueryHandle = enum(u64) {
-    invalid = 0,
+    invalid = std.math.maxInt(u64),
     _,
 
     pub fn fromInt(value: u64) UgcQueryHandle {
@@ -368,7 +414,7 @@ pub const UgcQueryHandle = enum(u64) {
 };
 
 pub const UgcUpdateHandle = enum(u64) {
-    invalid = 0,
+    invalid = std.math.maxInt(u64),
     _,
 
     pub fn fromInt(value: u64) UgcUpdateHandle {
@@ -533,12 +579,12 @@ pub const ItemDefId = enum(i32) {
     }
 
     pub fn isValid(self: ItemDefId) bool {
-        return self != .invalid;
+        return self.toInt() >= 1 and self.toInt() <= 999_999_999;
     }
 };
 
 pub const ItemInstanceId = enum(u64) {
-    invalid = 0,
+    invalid = std.math.maxInt(u64),
     _,
 
     pub fn fromInt(value: u64) ItemInstanceId {

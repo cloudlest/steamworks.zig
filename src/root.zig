@@ -21,6 +21,7 @@ pub const FixedCallTracker = call_tracker.FixedCallTracker;
 
 pub const SteamId = handles.SteamId;
 pub const GameId = handles.GameId;
+pub const GameIdType = handles.GameIdType;
 pub const AppId = handles.AppId;
 pub const DepotId = handles.DepotId;
 pub const LobbyId = handles.LobbyId;

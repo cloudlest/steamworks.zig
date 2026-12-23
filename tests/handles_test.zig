@@ -50,6 +50,38 @@ test "SteamId formatting uses std.Io.Writer via Allocator.print" {
     try std.testing.expectEqualStrings("SteamId(invalid)", invalid_str);
 }
 
+test "GameId matches Steamworks type-specific validity rules" {
+    const app = steam.GameId.fromInt(480);
+    try std.testing.expect(app.isValid());
+    try std.testing.expect(app.isSteamApp());
+    try std.testing.expectEqual(@as(u32, 480), app.appId().toInt());
+    try std.testing.expectEqual(@as(u32, 0), app.modId());
+
+    const mod_id: u32 = 0x8000_1234;
+    const mod = steam.GameId.fromInt(
+        @as(u64, 480) |
+            (@as(u64, mod_id) << 32) |
+            (@as(u64, 1) << 24),
+    );
+    try std.testing.expect(mod.isValid());
+    try std.testing.expect(mod.isMod());
+    try std.testing.expectEqual(@as(u32, 480), mod.appId().toInt());
+    try std.testing.expectEqual(mod_id, mod.modId());
+
+    const shortcut_mod_id: u32 = 0x8000_1388;
+    const shortcut = steam.GameId.fromInt(
+        (@as(u64, shortcut_mod_id) << 32) |
+            (@as(u64, 2) << 24),
+    );
+    try std.testing.expect(shortcut.isValid());
+    try std.testing.expect(shortcut.isShortcut());
+    try std.testing.expectEqual(shortcut_mod_id, shortcut.appId().toInt());
+    try std.testing.expectEqual(@as(u32, 0), shortcut.modId());
+
+    try std.testing.expect(!steam.GameId.invalid.isValid());
+    try std.testing.expect(!steam.GameId.fromInt(481 | (@as(u64, 1) << 24)).isValid());
+}
+
 test "ApiCall preserves Result type and callback_id at comptime" {
     const LobbyCall = steam.ApiCall(raw.LobbyCreated_t);
     const StatsCall = steam.ApiCall(raw.UserStatsReceived_t);
