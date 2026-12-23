@@ -1,3 +1,4 @@
+const std = @import("std");
 const raw = @import("raw");
 const handles = @import("../handles.zig");
 const errors = @import("../errors.zig");
@@ -16,12 +17,20 @@ pub const Screenshots = struct {
         height: u32,
     ) errors.SteamError!handles.ScreenshotHandle {
         const func = self.backend.vtable.SteamAPI_ISteamScreenshots_WriteScreenshot orelse return error.NotAvailable;
+        const pixels = std.math.mul(usize, width, height) catch return error.ValueOutOfRange;
+        const expected_len = std.math.mul(usize, pixels, 3) catch return error.ValueOutOfRange;
+        if (rgb_pixels.len < expected_len) return error.BufferTooSmall;
+        if (rgb_pixels.len != expected_len) return error.InvalidParam;
+        const width_i32 = std.math.cast(c_int, width) orelse return error.ValueOutOfRange;
+        const height_i32 = std.math.cast(c_int, height) orelse return error.ValueOutOfRange;
+        const pixel_len = std.math.cast(u32, rgb_pixels.len) orelse return error.ValueOutOfRange;
+        const pixel_ptr: ?*anyopaque = if (rgb_pixels.len > 0) @ptrCast(@constCast(rgb_pixels.ptr)) else null;
         const handle = handles.ScreenshotHandle.fromInt(func(
             self.raw,
-            @ptrCast(@constCast(rgb_pixels.ptr)),
-            @intCast(rgb_pixels.len),
-            @intCast(width),
-            @intCast(height),
+            pixel_ptr,
+            pixel_len,
+            width_i32,
+            height_i32,
         ));
         if (!handle.isValid()) return error.Fail;
         return handle;
@@ -36,12 +45,14 @@ pub const Screenshots = struct {
     ) errors.SteamError!handles.ScreenshotHandle {
         const func = self.backend.vtable.SteamAPI_ISteamScreenshots_AddScreenshotToLibrary orelse return error.NotAvailable;
         const thumb_ptr: ?[*:0]const u8 = if (thumbnail_filename) |s| s.ptr else null;
+        const width_i32 = std.math.cast(c_int, width) orelse return error.ValueOutOfRange;
+        const height_i32 = std.math.cast(c_int, height) orelse return error.ValueOutOfRange;
         const handle = handles.ScreenshotHandle.fromInt(func(
             self.raw,
             filename.ptr,
             thumb_ptr,
-            @intCast(width),
-            @intCast(height),
+            width_i32,
+            height_i32,
         ));
         if (!handle.isValid()) return error.Fail;
         return handle;

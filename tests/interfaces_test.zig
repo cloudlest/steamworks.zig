@@ -1235,6 +1235,38 @@ test "All public methods across all 15 interface wrappers compile cleanly" {
     try std.testing.expect(total_methods >= 380);
 }
 
+test "screenshot writes validate RGB payload size and dimensions" {
+    const Mocks = struct {
+        fn addScreenshotToLibrary(
+            _: *raw.ISteamScreenshots,
+            _: ?[*:0]const u8,
+            _: ?[*:0]const u8,
+            _: c_int,
+            _: c_int,
+        ) callconv(.c) raw.ScreenshotHandle {
+            return 1;
+        }
+    };
+
+    MockState.reset();
+    var vtable = MockState.backend().vtable;
+    vtable.SteamAPI_ISteamScreenshots_AddScreenshotToLibrary = &Mocks.addScreenshotToLibrary;
+    const backend = steam.Backend.fromVTable(vtable);
+    var client = try steam.Client.init(.{ .backend = &backend });
+    defer client.deinit();
+
+    try std.testing.expectError(error.BufferTooSmall, client.screenshots().writeScreenshot(&.{ 1, 2 }, 1, 1));
+    try std.testing.expectError(error.InvalidParam, client.screenshots().writeScreenshot(&.{ 1, 2, 3, 4 }, 1, 1));
+    try std.testing.expectError(
+        error.ValueOutOfRange,
+        client.screenshots().writeScreenshot(&.{}, std.math.maxInt(u32), std.math.maxInt(u32)),
+    );
+    try std.testing.expectError(
+        error.ValueOutOfRange,
+        client.screenshots().addScreenshotToLibrary("shot.png", null, std.math.maxInt(u32), 1),
+    );
+}
+
 test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and GameServer interfaces" {
     const State = struct {
         var released_via_fn_ptr: usize = 0;
