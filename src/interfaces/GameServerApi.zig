@@ -149,7 +149,7 @@ pub const GameServerApi = struct {
         const raw_handle = func(
             self.raw,
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToCInt(buf.len),
             &written,
             remote_identity,
         );
@@ -172,7 +172,7 @@ pub const GameServerApi = struct {
     ) errors.SteamError!raw.EBeginAuthSessionResult {
         const func = self.backend.vtable.SteamAPI_ISteamGameServer_BeginAuthSession orelse return error.NotAvailable;
         const ptr: ?*const anyopaque = if (ticket.len > 0) @ptrCast(ticket.ptr) else null;
-        return func(self.raw, ptr, @intCast(ticket.len), steam_id.toInt());
+        return func(self.raw, ptr, try errors.usizeToCInt(ticket.len), steam_id.toInt());
     }
 
     pub fn endAuthSession(self: GameServerApi, steam_id: handles.SteamId) void {
@@ -216,7 +216,8 @@ pub const GameServerApi = struct {
     ) bool {
         const func = self.backend.vtable.SteamAPI_ISteamGameServer_HandleIncomingPacket orelse return false;
         const ptr: ?*const anyopaque = if (data.len > 0) @ptrCast(data.ptr) else null;
-        return func(self.raw, ptr, @intCast(data.len), src_ip, src_port);
+        const data_len = std.math.cast(c_int, data.len) orelse return false;
+        return func(self.raw, ptr, data_len, src_ip, src_port);
     }
 
     pub fn getNextOutgoingPacket(self: GameServerApi, out_buf: []u8) errors.SteamError!?OutgoingPacket {
@@ -224,9 +225,10 @@ pub const GameServerApi = struct {
         if (out_buf.len == 0) return error.BufferTooSmall;
         var ip: u32 = 0;
         var port: u16 = 0;
-        const written = func(self.raw, @ptrCast(out_buf.ptr), @intCast(out_buf.len), &ip, &port);
+        const written = func(self.raw, @ptrCast(out_buf.ptr), try errors.usizeToCInt(out_buf.len), &ip, &port);
         if (written <= 0) return null;
-        const n: usize = @min(@as(usize, @intCast(written)), out_buf.len);
+        const n: usize = @intCast(written);
+        if (n > out_buf.len) return error.TruncatedPayload;
         return .{
             .data = out_buf[0..n],
             .ip = ip,

@@ -920,6 +920,8 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
     defer allocator.free(sub_items);
     try std.testing.expectEqual(@as(usize, 2), sub_items.len);
     try std.testing.expectEqual(@as(u64, 9001), sub_items[0].toInt());
+    var no_space: [0]steam.PublishedFileId = .{};
+    try std.testing.expectError(error.BufferTooSmall, ugc.getSubscribedItems(&no_space));
 
     // Screenshots
     const ss = client.screenshots();

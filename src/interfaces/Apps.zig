@@ -159,7 +159,14 @@ pub const Apps = struct {
         if (name_buf.len == 0) return error.BufferTooSmall;
         var app_id: raw.AppId_t = 0;
         var available = false;
-        if (!func(self.raw, @intCast(index), &app_id, &available, @ptrCast(name_buf.ptr), @intCast(name_buf.len))) {
+        if (!func(
+            self.raw,
+            try errors.usizeToCInt(index),
+            &app_id,
+            &available,
+            @ptrCast(name_buf.ptr),
+            try errors.usizeToCInt(name_buf.len),
+        )) {
             return error.Fail;
         }
         return .{
@@ -194,7 +201,7 @@ pub const Apps = struct {
     pub fn getCurrentBetaName(self: Apps, buf: []u8) errors.SteamError!?[]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamApps_GetCurrentBetaName orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
-        if (!func(self.raw, @ptrCast(buf.ptr), @intCast(buf.len))) return null;
+        if (!func(self.raw, @ptrCast(buf.ptr), try errors.usizeToCInt(buf.len))) return null;
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -207,8 +214,10 @@ pub const Apps = struct {
     pub fn getInstalledDepots(self: Apps, app_id: handles.AppId, buf: []handles.DepotId) errors.SteamError![]handles.DepotId {
         const func = self.backend.vtable.SteamAPI_ISteamApps_GetInstalledDepots orelse return error.NotAvailable;
         const ptr: ?*raw.DepotId_t = if (buf.len > 0) @ptrCast(buf.ptr) else null;
-        const count = func(self.raw, app_id.toInt(), ptr, @intCast(buf.len));
-        return buf[0..@min(@as(usize, count), buf.len)];
+        const count = func(self.raw, app_id.toInt(), ptr, try errors.usizeToU32(buf.len));
+        const n: usize = @intCast(count);
+        if (n > buf.len) return error.BufferTooSmall;
+        return buf[0..n];
     }
 
     /// Writes the install directory path into caller-owned buf and returns the populated slice.
@@ -216,7 +225,7 @@ pub const Apps = struct {
         const func = self.backend.vtable.SteamAPI_ISteamApps_GetAppInstallDir orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
 
-        const written = func(self.raw, app_id.toInt(), @ptrCast(buf.ptr), @intCast(buf.len));
+        const written = func(self.raw, app_id.toInt(), @ptrCast(buf.ptr), try errors.usizeToU32(buf.len));
         if (written == 0) return error.Fail;
         if (written > buf.len) return error.BufferTooSmall;
 
@@ -264,9 +273,10 @@ pub const Apps = struct {
     pub fn getLaunchCommandLine(self: Apps, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamApps_GetLaunchCommandLine orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
-        const written = func(self.raw, @ptrCast(buf.ptr), @intCast(buf.len));
+        const written = func(self.raw, @ptrCast(buf.ptr), try errors.usizeToCInt(buf.len));
         if (written <= 0) return buf[0..0];
-        const n: usize = @min(@as(usize, @intCast(written)), buf.len);
+        const n: usize = @intCast(written);
+        if (n > buf.len) return error.BufferTooSmall;
         return std.mem.sliceTo(buf[0..n], 0);
     }
 

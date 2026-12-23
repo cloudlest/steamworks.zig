@@ -247,7 +247,7 @@ pub const UserStats = struct {
         const func = self.backend.vtable.SteamAPI_ISteamUserStats_DownloadLeaderboardEntriesForUsers orelse return error.NotAvailable;
         const ptr: ?*raw.CSteamID = if (users.len > 0) @ptrCast(users.ptr) else null;
         const call = handles.ApiCall(raw.LeaderboardScoresDownloaded_t).fromInt(
-            func(self.raw, leaderboard.toInt(), ptr, @intCast(users.len)),
+            func(self.raw, leaderboard.toInt(), ptr, try errors.usizeToCInt(users.len)),
         );
         if (!call.isValid()) return error.Fail;
         return call;
@@ -262,8 +262,8 @@ pub const UserStats = struct {
         const func = self.backend.vtable.SteamAPI_ISteamUserStats_GetDownloadedLeaderboardEntry orelse return error.NotAvailable;
         var entry: raw.LeaderboardEntry_t = std.mem.zeroes(raw.LeaderboardEntry_t);
         const det_ptr: ?*i32 = if (details_buf) |b| (if (b.len > 0) @ptrCast(b.ptr) else null) else null;
-        const det_len: c_int = if (details_buf) |b| @intCast(b.len) else 0;
-        if (!func(self.raw, entries.toInt(), @intCast(index), &entry, det_ptr, det_len)) {
+        const det_len: c_int = if (details_buf) |b| try errors.usizeToCInt(b.len) else 0;
+        if (!func(self.raw, entries.toInt(), try errors.usizeToCInt(index), &entry, det_ptr, det_len)) {
             return error.Fail;
         }
         return entry;
@@ -278,7 +278,7 @@ pub const UserStats = struct {
     ) errors.SteamError!handles.ApiCall(raw.LeaderboardScoreUploaded_t) {
         const func = self.backend.vtable.SteamAPI_ISteamUserStats_UploadLeaderboardScore orelse return error.NotAvailable;
         const det_ptr: ?*const i32 = if (score_details) |d| (if (d.len > 0) @ptrCast(d.ptr) else null) else null;
-        const det_len: c_int = if (score_details) |d| @intCast(d.len) else 0;
+        const det_len: c_int = if (score_details) |d| try errors.usizeToCInt(d.len) else 0;
         const call = handles.ApiCall(raw.LeaderboardScoreUploaded_t).fromInt(
             func(self.raw, leaderboard.toInt(), method, score, det_ptr, det_len),
         );

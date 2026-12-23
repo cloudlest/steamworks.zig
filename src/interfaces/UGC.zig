@@ -80,7 +80,7 @@ pub const UGC = struct {
     ) errors.SteamError!handles.UgcQueryHandle {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest orelse return error.NotAvailable;
         const ptr: ?*raw.PublishedFileId_t = if (file_ids.len > 0) @ptrCast(file_ids.ptr) else null;
-        const handle = handles.UgcQueryHandle.fromInt(func(self.raw, ptr, @intCast(file_ids.len)));
+        const handle = handles.UgcQueryHandle.fromInt(func(self.raw, ptr, try errors.usizeToU32(file_ids.len)));
         if (!handle.isValid()) return error.Fail;
         return handle;
     }
@@ -115,7 +115,7 @@ pub const UGC = struct {
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_GetQueryUGCPreviewURL orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
-        if (!func(self.raw, query_handle.toInt(), index, @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        if (!func(self.raw, query_handle.toInt(), index, @ptrCast(buf.ptr), try errors.usizeToU32(buf.len))) return error.Fail;
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -128,7 +128,7 @@ pub const UGC = struct {
     ) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_GetQueryUGCMetadata orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
-        if (!func(self.raw, query_handle.toInt(), index, @ptrCast(buf.ptr), @intCast(buf.len))) return error.Fail;
+        if (!func(self.raw, query_handle.toInt(), index, @ptrCast(buf.ptr), try errors.usizeToU32(buf.len))) return error.Fail;
         return std.mem.sliceTo(buf, 0);
     }
 
@@ -313,10 +313,15 @@ pub const UGC = struct {
     /// Writes subscribed Workshop item IDs into caller-owned out_buf and returns the populated slice.
     pub fn getSubscribedItems(self: UGC, out_buf: []handles.PublishedFileId) errors.SteamError![]handles.PublishedFileId {
         const func = self.backend.vtable.SteamAPI_ISteamUGC_GetSubscribedItems orelse return error.NotAvailable;
-        if (out_buf.len == 0) return out_buf[0..0];
+        if (out_buf.len == 0) {
+            if (self.getNumSubscribedItems() > 0) return error.BufferTooSmall;
+            return out_buf[0..0];
+        }
         const raw_ptr: *raw.PublishedFileId_t = @ptrCast(out_buf.ptr);
-        const count = func(self.raw, raw_ptr, @intCast(out_buf.len), false);
-        return out_buf[0..@min(@as(usize, count), out_buf.len)];
+        const count = func(self.raw, raw_ptr, try errors.usizeToU32(out_buf.len), false);
+        const n: usize = @intCast(count);
+        if (n > out_buf.len) return error.BufferTooSmall;
+        return out_buf[0..n];
     }
 
     /// Allocates and returns all subscribed Workshop item IDs. Caller owns the returned slice.
@@ -347,7 +352,14 @@ pub const UGC = struct {
         if (folder_buf.len == 0) return error.BufferTooSmall;
         var size_on_disk: u64 = 0;
         var timestamp: u32 = 0;
-        if (!func(self.raw, file_id.toInt(), &size_on_disk, @ptrCast(folder_buf.ptr), @intCast(folder_buf.len), &timestamp)) {
+        if (!func(
+            self.raw,
+            file_id.toInt(),
+            &size_on_disk,
+            @ptrCast(folder_buf.ptr),
+            try errors.usizeToU32(folder_buf.len),
+            &timestamp,
+        )) {
             return error.Fail;
         }
         return .{

@@ -55,7 +55,7 @@ pub const User = struct {
         const raw_handle = func(
             self.raw,
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToCInt(buf.len),
             &written,
             remote_identity,
         );
@@ -108,7 +108,7 @@ pub const User = struct {
     ) errors.SteamError!raw.EBeginAuthSessionResult {
         const func = self.backend.vtable.SteamAPI_ISteamUser_BeginAuthSession orelse return error.NotAvailable;
         const ticket_ptr: ?*const anyopaque = if (ticket.len > 0) @ptrCast(ticket.ptr) else null;
-        return func(self.raw, ticket_ptr, @intCast(ticket.len), steam_id.toInt());
+        return func(self.raw, ticket_ptr, try errors.usizeToCInt(ticket.len), steam_id.toInt());
     }
 
     pub fn endAuthSession(self: User, steam_id: handles.SteamId) void {
@@ -171,7 +171,7 @@ pub const User = struct {
     ) errors.SteamError!handles.ApiCall(raw.EncryptedAppTicketResponse_t) {
         const func = self.backend.vtable.SteamAPI_ISteamUser_RequestEncryptedAppTicket orelse return error.NotAvailable;
         const ptr: ?*anyopaque = if (data_to_include) |d| @ptrCast(@constCast(d.ptr)) else null;
-        const len: c_int = if (data_to_include) |d| @intCast(d.len) else 0;
+        const len: c_int = if (data_to_include) |d| try errors.usizeToCInt(d.len) else 0;
         const call = handles.ApiCall(raw.EncryptedAppTicketResponse_t).fromInt(func(self.raw, ptr, len));
         if (!call.isValid()) return error.Fail;
         return call;
@@ -182,7 +182,7 @@ pub const User = struct {
         const func = self.backend.vtable.SteamAPI_ISteamUser_GetEncryptedAppTicket orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
         var written: u32 = 0;
-        if (!func(self.raw, @ptrCast(buf.ptr), @intCast(buf.len), &written)) {
+        if (!func(self.raw, @ptrCast(buf.ptr), try errors.usizeToCInt(buf.len), &written)) {
             if (written > buf.len) return error.BufferTooSmall;
             return error.Fail;
         }
@@ -231,7 +231,7 @@ pub const User = struct {
             self.raw,
             true,
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToU32(buf.len),
             &written,
             false,
             null,
@@ -256,12 +256,13 @@ pub const User = struct {
         const func = self.backend.vtable.SteamAPI_ISteamUser_DecompressVoice orelse return error.NotAvailable;
         if (buf.len == 0) return error.BufferTooSmall;
         var written: u32 = 0;
+        const compressed_ptr: ?*const anyopaque = if (compressed.len > 0) @ptrCast(compressed.ptr) else null;
         const res = func(
             self.raw,
-            @ptrCast(compressed.ptr),
-            @intCast(compressed.len),
+            compressed_ptr,
+            try errors.usizeToU32(compressed.len),
             @ptrCast(buf.ptr),
-            @intCast(buf.len),
+            try errors.usizeToU32(buf.len),
             &written,
             desired_sample_rate,
         );
