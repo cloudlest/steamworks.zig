@@ -393,6 +393,7 @@ pub const Friends = struct {
         buf: []u8,
     ) errors.SteamError!FriendMessage {
         const func = self.backend.vtable.SteamAPI_ISteamFriends_GetFriendMessage orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
         var entry_type: raw.EChatEntryType = .k_EChatEntryTypeInvalid;
         const written = func(
             self.raw,

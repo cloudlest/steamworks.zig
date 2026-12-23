@@ -1,0 +1,96 @@
+const std = @import("std");
+const raw = @import("raw");
+const errors = @import("../errors.zig");
+const backend_mod = @import("../backend.zig");
+const sockets = @import("NetworkingSockets.zig");
+
+pub const Backend = backend_mod.Backend;
+pub const NetMessage = sockets.NetMessage;
+
+pub const SessionConnectionInfo = struct {
+    state: raw.ESteamNetworkingConnectionState,
+    info: raw.SteamNetConnectionInfo_t,
+    quick_status: raw.SteamNetConnectionRealTimeStatus_t,
+};
+
+pub const NetworkingMessages = struct {
+    raw: *raw.ISteamNetworkingMessages,
+    backend: *const Backend,
+
+    pub fn sendMessageToUser(
+        self: NetworkingMessages,
+        identity_remote: *const raw.SteamNetworkingIdentity,
+        payload: []const u8,
+        send_flags: i32,
+        remote_channel: i32,
+    ) errors.SteamError!void {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_SendMessageToUser orelse return error.NotAvailable;
+        const data_ptr: ?*const anyopaque = if (payload.len > 0) @ptrCast(payload.ptr) else null;
+        try errors.resultToError(func(
+            self.raw,
+            identity_remote,
+            data_ptr,
+            @intCast(payload.len),
+            @intCast(send_flags),
+            @intCast(remote_channel),
+        ));
+    }
+
+    /// Receives up to out_messages.len queued messages on local_channel and returns the populated slice.
+    /// Caller must release each received message when finished.
+    pub fn receiveMessagesOnChannel(
+        self: NetworkingMessages,
+        local_channel: i32,
+        out_messages: []?*raw.SteamNetworkingMessage_t,
+    ) errors.SteamError![]?*raw.SteamNetworkingMessage_t {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel orelse return error.NotAvailable;
+        const count = func(self.raw, @intCast(local_channel), out_messages.ptr, @intCast(out_messages.len));
+        if (count < 0) return error.Fail;
+        const n: usize = @min(@as(usize, @intCast(count)), out_messages.len);
+        return out_messages[0..n];
+    }
+
+    pub fn acceptSessionWithUser(
+        self: NetworkingMessages,
+        identity_remote: *const raw.SteamNetworkingIdentity,
+    ) errors.SteamError!void {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser orelse return error.NotAvailable;
+        if (!func(self.raw, identity_remote)) return error.Fail;
+    }
+
+    pub fn closeSessionWithUser(
+        self: NetworkingMessages,
+        identity_remote: *const raw.SteamNetworkingIdentity,
+    ) errors.SteamError!void {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser orelse return error.NotAvailable;
+        if (!func(self.raw, identity_remote)) return error.Fail;
+    }
+
+    pub fn closeChannelWithUser(
+        self: NetworkingMessages,
+        identity_remote: *const raw.SteamNetworkingIdentity,
+        local_channel: i32,
+    ) errors.SteamError!void {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_CloseChannelWithUser orelse return error.NotAvailable;
+        if (!func(self.raw, identity_remote, @intCast(local_channel))) return error.Fail;
+    }
+
+    pub fn getSessionConnectionInfo(
+        self: NetworkingMessages,
+        identity_remote: *const raw.SteamNetworkingIdentity,
+    ) errors.SteamError!SessionConnectionInfo {
+        const func = self.backend.vtable.SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo orelse return error.NotAvailable;
+        var info: raw.SteamNetConnectionInfo_t = std.mem.zeroes(raw.SteamNetConnectionInfo_t);
+        var quick_status: raw.SteamNetConnectionRealTimeStatus_t = std.mem.zeroes(raw.SteamNetConnectionRealTimeStatus_t);
+        const state = func(self.raw, identity_remote, &info, &quick_status);
+        return .{
+            .state = state,
+            .info = info,
+            .quick_status = quick_status,
+        };
+    }
+
+    pub fn releaseMessage(self: NetworkingMessages, msg: *raw.SteamNetworkingMessage_t) void {
+        NetMessage.wrap(msg).release(self.backend);
+    }
+};

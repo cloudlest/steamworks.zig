@@ -65,4 +65,9 @@ pub const interfaces = struct {
     pub const Timeline = @import("interfaces/Timeline.zig").Timeline;
     pub const RemotePlay = @import("interfaces/RemotePlay.zig").RemotePlay;
     pub const Inventory = @import("interfaces/Inventory.zig").Inventory;
+    pub const NetworkingMessages = @import("interfaces/NetworkingMessages.zig").NetworkingMessages;
+    pub const GameServerApi = @import("interfaces/GameServerApi.zig").GameServerApi;
+    pub const GameServerStats = @import("interfaces/GameServerStats.zig").GameServerStats;
 };
+
+pub const NetMessage = @import("interfaces/NetworkingSockets.zig").NetMessage;

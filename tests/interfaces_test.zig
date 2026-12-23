@@ -1232,3 +1232,189 @@ test "All public methods across all 15 interface wrappers compile cleanly" {
     }
     try std.testing.expect(total_methods >= 380);
 }
+
+test "NetMessage, identityEql dirty-union handling, NetworkingMessages, and GameServer interfaces" {
+    const State = struct {
+        var released_via_fn_ptr: usize = 0;
+        var released_via_vtable: usize = 0;
+        var sent_messages: usize = 0;
+        var dummy_nm: u8 = 0;
+        var dummy_gs: u8 = 0;
+        var dummy_gs_stats: u8 = 0;
+        var dummy_msg: raw.SteamNetworkingMessage_t = undefined;
+        var last_server_name: ?[]const u8 = null;
+
+        fn msgReleaseFnPtr(_: ?*raw.SteamNetworkingMessage_t) callconv(.c) void {
+            released_via_fn_ptr += 1;
+        }
+        fn msgReleaseVtable(_: *raw.SteamNetworkingMessage_t) callconv(.c) void {
+            released_via_vtable += 1;
+        }
+        fn getNetMessages() callconv(.c) ?*raw.ISteamNetworkingMessages {
+            return @ptrCast(&dummy_nm);
+        }
+        fn nmSend(
+            _: *raw.ISteamNetworkingMessages,
+            _: ?*const raw.SteamNetworkingIdentity,
+            _: ?*const anyopaque,
+            _: raw.uint32,
+            _: c_int,
+            _: c_int,
+        ) callconv(.c) raw.EResult {
+            sent_messages += 1;
+            return .k_EResultOK;
+        }
+        fn nmRecv(
+            _: *raw.ISteamNetworkingMessages,
+            _: c_int,
+            out: ?[*]?*raw.SteamNetworkingMessage_t,
+            max: c_int,
+        ) callconv(.c) c_int {
+            if (max <= 0) return 0;
+            out.?[0] = &dummy_msg;
+            return 1;
+        }
+        fn nmAccept(_: *raw.ISteamNetworkingMessages, _: ?*const raw.SteamNetworkingIdentity) callconv(.c) bool {
+            return true;
+        }
+        fn nmClose(_: *raw.ISteamNetworkingMessages, _: ?*const raw.SteamNetworkingIdentity) callconv(.c) bool {
+            return true;
+        }
+        fn nmCloseChan(_: *raw.ISteamNetworkingMessages, _: ?*const raw.SteamNetworkingIdentity, _: c_int) callconv(.c) bool {
+            return true;
+        }
+        fn nmInfo(
+            _: *raw.ISteamNetworkingMessages,
+            _: ?*const raw.SteamNetworkingIdentity,
+            info: ?*raw.SteamNetConnectionInfo_t,
+            quick: ?*raw.SteamNetConnectionRealTimeStatus_t,
+        ) callconv(.c) raw.ESteamNetworkingConnectionState {
+            info.?.* = std.mem.zeroes(raw.SteamNetConnectionInfo_t);
+            @memcpy(info.?.m_szConnectionDescription[0..4], "peer");
+            @memcpy(info.?.m_szEndDebug[0..2], "ok");
+            quick.?.* = std.mem.zeroes(raw.SteamNetConnectionRealTimeStatus_t);
+            return .k_ESteamNetworkingConnectionState_Connected;
+        }
+
+        fn getGameServer() callconv(.c) ?*raw.ISteamGameServer {
+            return @ptrCast(&dummy_gs);
+        }
+        fn gsSetServerName(_: *raw.ISteamGameServer, name: ?[*:0]const u8) callconv(.c) void {
+            last_server_name = std.mem.span(name.?);
+        }
+        fn gsLoggedOn(_: *raw.ISteamGameServer) callconv(.c) bool {
+            return true;
+        }
+        fn gsSteamId(_: *raw.ISteamGameServer) callconv(.c) raw.CSteamID {
+            return 76561198000000777;
+        }
+        fn getGameServerStats() callconv(.c) ?*raw.ISteamGameServerStats {
+            return @ptrCast(&dummy_gs_stats);
+        }
+        fn gsStatsReq(_: *raw.ISteamGameServerStats, _: raw.CSteamID) callconv(.c) raw.SteamAPICall_t {
+            return 4242;
+        }
+        fn gsStatsGetInt(_: *raw.ISteamGameServerStats, _: raw.CSteamID, _: ?[*:0]const u8, out: ?*raw.int32) callconv(.c) bool {
+            out.?.* = 99;
+            return true;
+        }
+        fn gsStatsStore(_: *raw.ISteamGameServerStats, _: raw.CSteamID) callconv(.c) raw.SteamAPICall_t {
+            return 4243;
+        }
+    };
+
+    State.released_via_fn_ptr = 0;
+    State.released_via_vtable = 0;
+    State.sent_messages = 0;
+    State.last_server_name = null;
+
+    var base = MockState.backend();
+    base.vtable.SteamAPI_SteamNetworkingMessage_t_Release = &State.msgReleaseVtable;
+    base.vtable.SteamAPI_SteamNetworkingMessages_SteamAPI_v002 = &State.getNetMessages;
+    base.vtable.SteamAPI_SteamGameServerNetworkingMessages_SteamAPI_v002 = &State.getNetMessages;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_SendMessageToUser = &State.nmSend;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel = &State.nmRecv;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser = &State.nmAccept;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser = &State.nmClose;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_CloseChannelWithUser = &State.nmCloseChan;
+    base.vtable.SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo = &State.nmInfo;
+    base.vtable.SteamAPI_SteamGameServer_v015 = &State.getGameServer;
+    base.vtable.SteamAPI_ISteamGameServer_SetServerName = &State.gsSetServerName;
+    base.vtable.SteamAPI_ISteamGameServer_BLoggedOn = &State.gsLoggedOn;
+    base.vtable.SteamAPI_ISteamGameServer_GetSteamID = &State.gsSteamId;
+    base.vtable.SteamAPI_SteamGameServerStats_v001 = &State.getGameServerStats;
+    base.vtable.SteamAPI_ISteamGameServerStats_RequestUserStats = &State.gsStatsReq;
+    base.vtable.SteamAPI_ISteamGameServerStats_GetUserStatInt32 = &State.gsStatsGetInt;
+    base.vtable.SteamAPI_ISteamGameServerStats_StoreUserStats = &State.gsStatsStore;
+
+    var client = try steam.Client.init(.{ .backend = &base });
+    defer client.deinit();
+
+    // identityEql ignores uninitialized trailing union bytes beyond m_cbSize.
+    const socks = client.networkingSockets();
+    var id_a = socks.identityFromSteamId(steam.SteamId.fromInt(76561198000000123));
+    var id_b = id_a;
+    id_b.m_szUnknownRawString[64] = 0xAB;
+    id_b.m_szUnknownRawString[120] = 0xCD;
+    try std.testing.expect(steam.interfaces.NetworkingSockets.identityEql(&id_a, &id_b));
+    try std.testing.expectEqual(@as(u64, 76561198000000123), socks.identityGetSteamId(&id_a).toInt());
+
+    const addr = socks.ipAddrFromIpv4(0x7F000001, 27015);
+    try std.testing.expectEqual(@as(u16, 27015), addr.m_port);
+
+    // NetworkingMessages + NetMessage wrapper.
+    const payload_data = "hello-p2p";
+    State.dummy_msg = std.mem.zeroes(raw.SteamNetworkingMessage_t);
+    State.dummy_msg.m_pData = @ptrCast(@constCast(payload_data.ptr));
+    State.dummy_msg.m_cbSize = @intCast(payload_data.len);
+    State.dummy_msg.m_nChannel = 2;
+    State.dummy_msg.m_pfnRelease = &State.msgReleaseFnPtr;
+
+    const nm = client.networkingMessages();
+    try nm.acceptSessionWithUser(&id_a);
+    try nm.sendMessageToUser(&id_a, payload_data, 0, 2);
+    try std.testing.expectEqual(@as(usize, 1), State.sent_messages);
+
+    var recv_buf: [4]?*raw.SteamNetworkingMessage_t = @splat(null);
+    const received = try nm.receiveMessagesOnChannel(2, &recv_buf);
+    try std.testing.expectEqual(@as(usize, 1), received.len);
+    const wrapped = steam.NetMessage.wrap(received[0].?);
+    try std.testing.expectEqualStrings("hello-p2p", wrapped.payload());
+    try std.testing.expectEqual(@as(i32, 2), wrapped.channel());
+    wrapped.release(&base);
+    try std.testing.expectEqual(@as(usize, 1), State.released_via_fn_ptr);
+
+    // Fallback release via vtable when m_pfnRelease is null.
+    State.dummy_msg.m_pfnRelease = null;
+    nm.releaseMessage(&State.dummy_msg);
+    try std.testing.expectEqual(@as(usize, 1), State.released_via_vtable);
+
+    const session_info = try nm.getSessionConnectionInfo(&id_a);
+    try std.testing.expectEqual(raw.ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected, session_info.state);
+    try std.testing.expectEqualStrings("peer", steam.interfaces.NetworkingSockets.connectionDescription(&session_info.info));
+    try std.testing.expectEqualStrings("ok", steam.interfaces.NetworkingSockets.connectionEndDebug(&session_info.info));
+    try nm.closeChannelWithUser(&id_a, 2);
+    try nm.closeSessionWithUser(&id_a);
+
+    // CallbackId new variants.
+    try std.testing.expectEqual(raw.LobbyChatMsg_t.callback_id, steam.CallbackId.lobby_chat_msg.toInt());
+    try std.testing.expectEqual(raw.SteamNetConnectionStatusChangedCallback_t.callback_id, steam.CallbackId.net_connection_status_changed.toInt());
+    try std.testing.expectEqual(raw.SteamNetworkingMessagesSessionRequest_t.callback_id, steam.CallbackId.networking_messages_session_request.toInt());
+
+    // GameServerApi + GameServerStats accessors.
+    var gs = try steam.GameServer.init(.{ .backend = &base });
+    defer gs.deinit();
+
+    const gs_api = gs.gameServer();
+    gs_api.setServerName("My Dedicated Server");
+    try std.testing.expectEqualStrings("My Dedicated Server", State.last_server_name.?);
+    try std.testing.expect(gs_api.isLoggedOn());
+    try std.testing.expectEqual(@as(u64, 76561198000000777), gs_api.getSteamId().toInt());
+
+    const gs_stats = gs.gameServerStats();
+    const req_call = try gs_stats.requestUserStats(steam.SteamId.fromInt(76561198000000123));
+    try std.testing.expectEqual(@as(u64, 4242), req_call.toInt());
+    try std.testing.expectEqual(@as(i32, 99), try gs_stats.getUserStatInt32(steam.SteamId.fromInt(76561198000000123), "kills"));
+    const store_call = try gs_stats.storeUserStats(steam.SteamId.fromInt(76561198000000123));
+    try std.testing.expectEqual(@as(u64, 4243), store_call.toInt());
+}

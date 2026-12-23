@@ -207,9 +207,11 @@ pub const UserStats = struct {
         return std.mem.span(ptr);
     }
 
-    pub fn getLeaderboardEntryCount(self: UserStats, leaderboard: handles.LeaderboardHandle) i32 {
+    pub fn getLeaderboardEntryCount(self: UserStats, leaderboard: handles.LeaderboardHandle) usize {
         const func = self.backend.vtable.SteamAPI_ISteamUserStats_GetLeaderboardEntryCount orelse return 0;
-        return @intCast(func(self.raw, leaderboard.toInt()));
+        const count = func(self.raw, leaderboard.toInt());
+        if (count <= 0) return 0;
+        return @intCast(count);
     }
 
     pub fn getLeaderboardSortMethod(self: UserStats, leaderboard: handles.LeaderboardHandle) raw.ELeaderboardSortMethod {

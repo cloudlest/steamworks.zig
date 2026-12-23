@@ -9,6 +9,65 @@ pub const Backend = backend_mod.Backend;
 pub const AuthenticationStatus = struct {
     availability: raw.ESteamNetworkingAvailability,
     details: raw.SteamNetAuthenticationStatus_t,
+
+    pub fn debugMsg(self: *const AuthenticationStatus) []const u8 {
+        return std.mem.sliceTo(&self.details.m_debugMsg, 0);
+    }
+};
+
+pub const NetMessage = struct {
+    raw_msg: *raw.SteamNetworkingMessage_t,
+
+    pub fn wrap(msg: *raw.SteamNetworkingMessage_t) NetMessage {
+        return .{ .raw_msg = msg };
+    }
+
+    pub fn payload(self: NetMessage) []const u8 {
+        const ptr = self.raw_msg.m_pData orelse return &.{};
+        if (self.raw_msg.m_cbSize <= 0) return &.{};
+        const bytes: [*]const u8 = @ptrCast(ptr);
+        return bytes[0..@intCast(self.raw_msg.m_cbSize)];
+    }
+
+    pub fn connection(self: NetMessage) handles.NetConnection {
+        return handles.NetConnection.fromInt(self.raw_msg.m_conn);
+    }
+
+    pub fn identityPeer(self: NetMessage) raw.SteamNetworkingIdentity {
+        return self.raw_msg.m_identityPeer;
+    }
+
+    pub fn connUserData(self: NetMessage) i64 {
+        return self.raw_msg.m_nConnUserData;
+    }
+
+    pub fn timeReceived(self: NetMessage) i64 {
+        return self.raw_msg.m_usecTimeReceived;
+    }
+
+    pub fn messageNumber(self: NetMessage) i64 {
+        return self.raw_msg.m_nMessageNumber;
+    }
+
+    pub fn channel(self: NetMessage) i32 {
+        return @intCast(self.raw_msg.m_nChannel);
+    }
+
+    pub fn flags(self: NetMessage) i32 {
+        return @intCast(self.raw_msg.m_nFlags);
+    }
+
+    pub fn release(self: NetMessage, backend: ?*const Backend) void {
+        if (self.raw_msg.m_pfnRelease) |release_fn| {
+            release_fn(self.raw_msg);
+            return;
+        }
+        if (backend) |b| {
+            if (b.vtable.SteamAPI_SteamNetworkingMessage_t_Release) |release_fn| {
+                release_fn(self.raw_msg);
+            }
+        }
+    }
 };
 
 pub const SocketPair = struct {
@@ -124,10 +183,11 @@ pub const NetworkingSockets = struct {
     ) errors.SteamError!i64 {
         const func = self.backend.vtable.SteamAPI_ISteamNetworkingSockets_SendMessageToConnection orelse return error.NotAvailable;
         var msg_num: i64 = 0;
+        const data_ptr: ?*const anyopaque = if (payload.len > 0) @ptrCast(payload.ptr) else null;
         const result = func(
             self.raw,
             conn.toInt(),
-            @ptrCast(payload.ptr),
+            data_ptr,
             @intCast(payload.len),
             @intCast(send_flags),
             &msg_num,
@@ -311,10 +371,126 @@ pub const NetworkingSockets = struct {
         return addr;
     }
 
+    pub fn releaseMessage(self: NetworkingSockets, msg: *raw.SteamNetworkingMessage_t) void {
+        NetMessage.wrap(msg).release(self.backend);
+    }
+
+    pub fn connectionDescription(info: *const raw.SteamNetConnectionInfo_t) []const u8 {
+        return std.mem.sliceTo(&info.m_szConnectionDescription, 0);
+    }
+
+    pub fn connectionEndDebug(info: *const raw.SteamNetConnectionInfo_t) []const u8 {
+        return std.mem.sliceTo(&info.m_szEndDebug, 0);
+    }
+
+    /// Compares two SteamNetworkingIdentity values using only active fields (safe even when trailing union bytes differ).
     pub fn identityEql(
         a: *const raw.SteamNetworkingIdentity,
         b: *const raw.SteamNetworkingIdentity,
     ) bool {
-        return std.mem.eql(u8, std.mem.asBytes(a), std.mem.asBytes(b));
+        if (a.m_eType != b.m_eType or a.m_cbSize != b.m_cbSize) return false;
+        if (a.m_cbSize <= 0) return true;
+        const n: usize = @min(@as(usize, @intCast(a.m_cbSize)), a.m_szUnknownRawString.len);
+        return std.mem.eql(u8, a.m_szUnknownRawString[0..n], b.m_szUnknownRawString[0..n]);
+    }
+
+    /// Compares two SteamNetworkingIdentity values via Steam's SteamAPI_SteamNetworkingIdentity_IsEqualTo when available.
+    pub fn identitiesEqual(
+        self: NetworkingSockets,
+        a: *const raw.SteamNetworkingIdentity,
+        b: *const raw.SteamNetworkingIdentity,
+    ) bool {
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_IsEqualTo) |func| {
+            var a_copy = a.*;
+            return func(&a_copy, b);
+        }
+        return identityEql(a, b);
+    }
+
+    pub fn identityFromSteamId(self: NetworkingSockets, steam_id: handles.SteamId) raw.SteamNetworkingIdentity {
+        var id: raw.SteamNetworkingIdentity = std.mem.zeroes(raw.SteamNetworkingIdentity);
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_SetSteamID64) |func| {
+            func(&id, steam_id.toInt());
+            return id;
+        }
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_SetSteamID) |func| {
+            func(&id, steam_id.toInt());
+            return id;
+        }
+        id.m_eType = .k_ESteamNetworkingIdentityType_SteamID;
+        id.m_cbSize = @sizeOf(u64);
+        const id_bytes = std.mem.toBytes(steam_id.toInt());
+        @memcpy(id.m_szUnknownRawString[0..@sizeOf(u64)], &id_bytes);
+        return id;
+    }
+
+    pub fn identityGetSteamId(self: NetworkingSockets, id: *const raw.SteamNetworkingIdentity) handles.SteamId {
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_GetSteamID64) |func| {
+            var copy = id.*;
+            return handles.SteamId.fromInt(func(&copy));
+        }
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIdentity_GetSteamID) |func| {
+            var copy = id.*;
+            return handles.SteamId.fromInt(func(&copy));
+        }
+        if (id.m_eType != .k_ESteamNetworkingIdentityType_SteamID or id.m_cbSize < @sizeOf(u64)) {
+            return .invalid;
+        }
+        return handles.SteamId.fromInt(std.mem.bytesToValue(u64, id.m_szUnknownRawString[0..@sizeOf(u64)]));
+    }
+
+    pub fn identityToString(
+        self: NetworkingSockets,
+        id: *const raw.SteamNetworkingIdentity,
+        buf: []u8,
+    ) errors.SteamError![]u8 {
+        const func = self.backend.vtable.SteamAPI_SteamNetworkingIdentity_ToString orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
+        var copy = id.*;
+        func(&copy, @ptrCast(buf.ptr), @intCast(buf.len));
+        return std.mem.sliceTo(buf, 0);
+    }
+
+    pub fn identityParseString(
+        self: NetworkingSockets,
+        str: [:0]const u8,
+    ) errors.SteamError!raw.SteamNetworkingIdentity {
+        const func = self.backend.vtable.SteamAPI_SteamNetworkingIdentity_ParseString orelse return error.NotAvailable;
+        var id: raw.SteamNetworkingIdentity = std.mem.zeroes(raw.SteamNetworkingIdentity);
+        if (!func(&id, str.ptr)) return error.InvalidParam;
+        return id;
+    }
+
+    pub fn ipAddrFromIpv4(self: NetworkingSockets, ipv4_host_order: u32, port: u16) raw.SteamNetworkingIPAddr {
+        var addr: raw.SteamNetworkingIPAddr = std.mem.zeroes(raw.SteamNetworkingIPAddr);
+        if (self.backend.vtable.SteamAPI_SteamNetworkingIPAddr_SetIPv4) |func| {
+            func(&addr, ipv4_host_order, port);
+            return addr;
+        }
+        addr.m_ipv6[10] = 0xff;
+        addr.m_ipv6[11] = 0xff;
+        std.mem.writeInt(u32, addr.m_ipv6[12..16], ipv4_host_order, .big);
+        addr.m_port = port;
+        return addr;
+    }
+
+    pub fn ipAddrParseString(self: NetworkingSockets, str: [:0]const u8) errors.SteamError!raw.SteamNetworkingIPAddr {
+        const func = self.backend.vtable.SteamAPI_SteamNetworkingIPAddr_ParseString orelse return error.NotAvailable;
+        var addr: raw.SteamNetworkingIPAddr = std.mem.zeroes(raw.SteamNetworkingIPAddr);
+        if (!func(&addr, str.ptr)) return error.InvalidParam;
+        return addr;
+    }
+
+    pub fn ipAddrToString(
+        self: NetworkingSockets,
+        addr: *const raw.SteamNetworkingIPAddr,
+        buf: []u8,
+        with_port: bool,
+    ) errors.SteamError![]u8 {
+        const func = self.backend.vtable.SteamAPI_SteamNetworkingIPAddr_ToString orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
+        var copy = addr.*;
+        func(&copy, @ptrCast(buf.ptr), @intCast(buf.len), with_port);
+        return std.mem.sliceTo(buf, 0);
     }
 };

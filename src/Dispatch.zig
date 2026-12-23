@@ -37,6 +37,13 @@ pub const CallbackId = enum(c_int) {
     delete_item_result = raw.DeleteItemResult_t.callback_id,
     inventory_start_purchase_result = raw.SteamInventoryStartPurchaseResult_t.callback_id,
     inventory_request_prices_result = raw.SteamInventoryRequestPricesResult_t.callback_id,
+    game_connected_friend_chat_msg = raw.GameConnectedFriendChatMsg_t.callback_id,
+    lobby_data_update = raw.LobbyDataUpdate_t.callback_id,
+    lobby_chat_update = raw.LobbyChatUpdate_t.callback_id,
+    lobby_chat_msg = raw.LobbyChatMsg_t.callback_id,
+    net_connection_status_changed = raw.SteamNetConnectionStatusChangedCallback_t.callback_id,
+    networking_messages_session_request = raw.SteamNetworkingMessagesSessionRequest_t.callback_id,
+    networking_messages_session_failed = raw.SteamNetworkingMessagesSessionFailed_t.callback_id,
     _,
 
     pub fn fromInt(value: c_int) CallbackId {

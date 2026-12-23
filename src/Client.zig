@@ -13,6 +13,7 @@ const RemoteStorage = @import("interfaces/RemoteStorage.zig").RemoteStorage;
 const Utils = @import("interfaces/Utils.zig").Utils;
 const Matchmaking = @import("interfaces/Matchmaking.zig").Matchmaking;
 const NetworkingSockets = @import("interfaces/NetworkingSockets.zig").NetworkingSockets;
+const NetworkingMessages = @import("interfaces/NetworkingMessages.zig").NetworkingMessages;
 const NetworkingUtils = @import("interfaces/NetworkingUtils.zig").NetworkingUtils;
 const Input = @import("interfaces/Input.zig").Input;
 const UGC = @import("interfaces/UGC.zig").UGC;
@@ -138,6 +139,13 @@ pub const Client = struct {
             b.deinit();
             self.owned_backend = null;
         }
+    }
+
+    pub fn setWarningMessageHook(self: *Client, hook: raw.SteamAPIWarningMessageHook_t) void {
+        const active = self.backend();
+        const set_hook = active.vtable.SteamAPI_ISteamClient_SetWarningMessageHook orelse return;
+        set_hook(self.steam_client, hook);
+        self.warnings_hooked = hook != null;
     }
 
     pub fn backend(self: *const Client) *const Backend {
@@ -273,6 +281,17 @@ pub const Client = struct {
 
     pub fn networkingSockets(self: *const Client) NetworkingSockets {
         return self.getNetworkingSockets().?;
+    }
+
+    pub fn getNetworkingMessages(self: *const Client) ?NetworkingMessages {
+        const active = self.backend();
+        const get_fn = @field(active.vtable, raw.ISteamNetworkingMessages.user_accessor_name) orelse return null;
+        const ptr = get_fn() orelse return null;
+        return .{ .raw = ptr, .backend = active };
+    }
+
+    pub fn networkingMessages(self: *const Client) NetworkingMessages {
+        return self.getNetworkingMessages().?;
     }
 
     pub fn getNetworkingUtils(self: *const Client) ?NetworkingUtils {

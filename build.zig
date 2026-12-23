@@ -16,6 +16,7 @@ pub fn build(b: *std.Build) void {
     ) orelse false;
 
     const use_llvm = selectUseLlvm(target.result, optimize);
+    const link_libc = target.result.os.tag != .windows or !dynamic_load;
 
     const gen_mod = b.createModule(.{
         .root_source_file = b.path("tools/gen.zig"),
@@ -32,14 +33,14 @@ pub fn build(b: *std.Build) void {
         .root_source_file = raw_zig,
         .target = target,
         .optimize = optimize,
-        .link_libc = !dynamic_load,
+        .link_libc = link_libc,
     });
 
     const steamworks_mod = b.addModule("steamworks", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = !dynamic_load,
+        .link_libc = link_libc,
         .imports = &.{
             .{ .name = "raw", .module = raw_mod },
         },
@@ -65,7 +66,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path(example.path),
             .target = target,
             .optimize = optimize,
-            .link_libc = !dynamic_load,
+            .link_libc = link_libc,
             .imports = &.{
                 .{ .name = "steamworks", .module = steamworks_mod },
             },

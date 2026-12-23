@@ -241,20 +241,21 @@ pub const Matchmaking = struct {
         if (!func(self.raw, lobby_id.toInt(), @ptrCast(msg.ptr), @intCast(msg.len))) return error.Fail;
     }
 
-    /// Reads a lobby chat message into caller-owned buf and returns the sender, populated slice, and entry type.
+    /// Reads a lobby chat message into caller-owned buf and returns the sender, raw byte slice (binary-safe, not NUL-trimmed), and entry type.
     pub fn getLobbyChatEntry(
         self: Matchmaking,
         lobby_id: handles.LobbyId,
-        chat_id: i32,
+        chat_id: u32,
         buf: []u8,
     ) errors.SteamError!LobbyChatEntry {
         const func = self.backend.vtable.SteamAPI_ISteamMatchmaking_GetLobbyChatEntry orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
         var sender_raw: raw.CSteamID = 0;
         var entry_type: raw.EChatEntryType = .k_EChatEntryTypeInvalid;
         const written = func(
             self.raw,
             lobby_id.toInt(),
-            @intCast(chat_id),
+            @bitCast(chat_id),
             &sender_raw,
             @ptrCast(buf.ptr),
             @intCast(buf.len),

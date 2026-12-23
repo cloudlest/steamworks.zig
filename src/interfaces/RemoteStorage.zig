@@ -45,7 +45,8 @@ pub const RemoteStorage = struct {
 
     pub fn fileWrite(self: RemoteStorage, file_name: [:0]const u8, data: []const u8) errors.SteamError!void {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileWrite orelse return error.NotAvailable;
-        if (!func(self.raw, file_name.ptr, @ptrCast(data.ptr), @intCast(data.len))) {
+        const data_ptr: ?*const anyopaque = if (data.len > 0) @ptrCast(data.ptr) else null;
+        if (!func(self.raw, file_name.ptr, data_ptr, @intCast(data.len))) {
             return error.Fail;
         }
     }
@@ -87,8 +88,9 @@ pub const RemoteStorage = struct {
         data: []const u8,
     ) errors.SteamError!handles.ApiCall(raw.RemoteStorageFileWriteAsyncComplete_t) {
         const func = self.backend.vtable.SteamAPI_ISteamRemoteStorage_FileWriteAsync orelse return error.NotAvailable;
+        const data_ptr: ?*const anyopaque = if (data.len > 0) @ptrCast(data.ptr) else null;
         const call = handles.ApiCall(raw.RemoteStorageFileWriteAsyncComplete_t).fromInt(
-            func(self.raw, file_name.ptr, @ptrCast(data.ptr), @intCast(data.len)),
+            func(self.raw, file_name.ptr, data_ptr, @intCast(data.len)),
         );
         if (!call.isValid()) return error.Fail;
         return call;

@@ -49,6 +49,7 @@ pub const User = struct {
         remote_identity: ?*const raw.SteamNetworkingIdentity,
     ) errors.SteamError!AuthTicketResult {
         const func = self.backend.vtable.SteamAPI_ISteamUser_GetAuthSessionTicket orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
 
         var written: u32 = 0;
         const raw_handle = func(
@@ -106,7 +107,8 @@ pub const User = struct {
         steam_id: handles.SteamId,
     ) errors.SteamError!raw.EBeginAuthSessionResult {
         const func = self.backend.vtable.SteamAPI_ISteamUser_BeginAuthSession orelse return error.NotAvailable;
-        return func(self.raw, @ptrCast(ticket.ptr), @intCast(ticket.len), steam_id.toInt());
+        const ticket_ptr: ?*const anyopaque = if (ticket.len > 0) @ptrCast(ticket.ptr) else null;
+        return func(self.raw, ticket_ptr, @intCast(ticket.len), steam_id.toInt());
     }
 
     pub fn endAuthSession(self: User, steam_id: handles.SteamId) void {
@@ -178,6 +180,7 @@ pub const User = struct {
     /// Writes the encrypted app ticket into caller-owned buf and returns the populated slice.
     pub fn getEncryptedAppTicket(self: User, buf: []u8) errors.SteamError![]u8 {
         const func = self.backend.vtable.SteamAPI_ISteamUser_GetEncryptedAppTicket orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
         var written: u32 = 0;
         if (!func(self.raw, @ptrCast(buf.ptr), @intCast(buf.len), &written)) {
             if (written > buf.len) return error.BufferTooSmall;
@@ -222,6 +225,7 @@ pub const User = struct {
     /// Reads compressed voice data into caller-owned buf and returns the result plus populated slice.
     pub fn getVoice(self: User, buf: []u8) errors.SteamError!VoiceDataResult {
         const func = self.backend.vtable.SteamAPI_ISteamUser_GetVoice orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
         var written: u32 = 0;
         const res = func(
             self.raw,
@@ -250,6 +254,7 @@ pub const User = struct {
         desired_sample_rate: u32,
     ) errors.SteamError!VoiceDataResult {
         const func = self.backend.vtable.SteamAPI_ISteamUser_DecompressVoice orelse return error.NotAvailable;
+        if (buf.len == 0) return error.BufferTooSmall;
         var written: u32 = 0;
         const res = func(
             self.raw,
