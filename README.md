@@ -44,22 +44,6 @@ exe.root_module.addImport("steamworks", steamworks.module("steamworks"));
 
 The SDK path points to the SDK root containing `public/steam/steam_api.json` and the redistributable libraries. The package generator reads the API JSON and emits Zig bindings during the build.
 
-## Build this repository
-
-With Zig on your `PATH` and a Steamworks SDK available:
-
-```sh
-zig build -Dsteamworks_sdk=/path/to/steamworks_sdk
-```
-
-To build with runtime VTable loading instead of link-time Steam API symbols:
-
-```sh
-zig build -Dsteamworks_sdk=/path/to/steamworks_sdk -Ddynamic_load=true
-```
-
-`dynamic_load` makes the generated bindings resolve through the runtime backend. It is useful when you want to load the Steam redistributable dynamically.
-
 ## Start a client
 
 ```zig
@@ -107,6 +91,22 @@ For asynchronous API calls, register a callback with `steam.FixedCallTracker(N).
 ## API surface
 
 The wrapper currently focuses on client and game server setup, callback dispatch, and API call tracking. It includes higher-level interfaces for areas such as user details, matchmaking, and networking. The generated SDK declarations are also available through `steam.raw`, with typed handles such as `SteamId`, `LobbyId`, and `NetConnection`.
+
+## Build this repository
+
+With Zig on your `PATH` and a Steamworks SDK available:
+
+```sh
+zig build -Dsteamworks_sdk=/path/to/steamworks_sdk
+```
+
+To build with runtime VTable loading instead of link-time Steam API symbols:
+
+```sh
+zig build -Dsteamworks_sdk=/path/to/steamworks_sdk -Ddynamic_load=true
+```
+
+`dynamic_load` makes the generated bindings resolve through the runtime backend. It is useful when you want to load the Steam redistributable dynamically.
 
 ## Examples and checks
 
