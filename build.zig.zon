@@ -9,6 +9,8 @@
         "tools",
         "tests",
         "examples",
+        "LICENSE",
+        "README.md",
     },
     .fingerprint = 0x62dcc460d3556955,
 }
