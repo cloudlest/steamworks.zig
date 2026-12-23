@@ -1280,7 +1280,10 @@ fn resolveStructPackExpr(
 }
 
 fn isPackOneTypedef(c_type_raw: []const u8) bool {
-    const c_type = std.mem.trim(u8, c_type_raw, " \t");
+    var c_type = std.mem.trim(u8, c_type_raw, " \t");
+    if (std.mem.indexOfScalar(u8, c_type, '[')) |lbracket| {
+        c_type = std.mem.trim(u8, c_type[0..lbracket], " \t");
+    }
     for (pack_one_typedefs) |name| {
         if (std.mem.eql(u8, c_type, name)) return true;
     }

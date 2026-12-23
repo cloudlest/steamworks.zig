@@ -159,6 +159,29 @@ test "generator handles signed hex constants, nested enums, and struct methods" 
     try std.testing.expect(std.mem.indexOf(u8, output, "pub const IPCFailure_t_EFailureType = enum(c_int) {") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "pub const ISteamHTMLSurface_EHTMLMouseCursor = enum(c_int) {") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "SteamAPI_SteamNetworkingIPAddr_Clear: ?*const fn (self: *SteamNetworkingIPAddr) callconv(.c) void = null,") != null);
+
+    const pack_array_json =
+        \\{
+        \\  "typedefs": [],
+        \\  "consts": [],
+        \\  "enums": [],
+        \\  "structs": [],
+        \\  "callback_structs": [
+        \\    {
+        \\      "struct": "FriendsEnumerateFollowingList_t",
+        \\      "callback_id": 346,
+        \\      "fields": [
+        \\        { "fieldname": "m_eResult", "fieldtype": "EResult" },
+        \\        { "fieldname": "m_rgSteamID", "fieldtype": "CSteamID [50]" }
+        \\      ]
+        \\    }
+        \\  ],
+        \\  "interfaces": []
+        \\}
+    ;
+    const pack_out = try gen.generateRawZig(allocator, pack_array_json, .{ .mode = .vtable_only });
+    defer allocator.free(pack_out);
+    try std.testing.expect(std.mem.indexOf(u8, pack_out, "m_rgSteamID: [50]CSteamID align(1),") != null);
 }
 
 fn touchDecls(comptime T: type, comptime depth: usize) void {
