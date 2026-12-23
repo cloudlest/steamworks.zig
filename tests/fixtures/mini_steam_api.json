@@ -1,0 +1,1302 @@
+{
+  "typedefs": [
+    { "typedef": "uint8", "type": "unsigned char" },
+    { "typedef": "int8", "type": "signed char" },
+    { "typedef": "uint16", "type": "unsigned short" },
+    { "typedef": "int16", "type": "short" },
+    { "typedef": "uint32", "type": "unsigned int" },
+    { "typedef": "int32", "type": "int" },
+    { "typedef": "uint64", "type": "unsigned long long" },
+    { "typedef": "int64", "type": "long long" },
+    { "typedef": "intp", "type": "intptr_t" },
+    { "typedef": "uintp", "type": "uintptr_t" },
+    { "typedef": "size_t", "type": "size_t" },
+    { "typedef": "AppId_t", "type": "uint32" },
+    { "typedef": "DepotId_t", "type": "uint32" },
+    { "typedef": "CSteamID", "type": "uint64" },
+    { "typedef": "CGameID", "type": "uint64" },
+    { "typedef": "HSteamPipe", "type": "int32" },
+    { "typedef": "HSteamUser", "type": "int32" },
+    { "typedef": "SteamAPICall_t", "type": "uint64" },
+    { "typedef": "HAuthTicket", "type": "uint32" },
+    { "typedef": "HSteamNetConnection", "type": "uint32" },
+    { "typedef": "HSteamListenSocket", "type": "uint32" },
+    { "typedef": "HSteamNetPollGroup", "type": "uint32" },
+    { "typedef": "InputHandle_t", "type": "uint64" },
+    { "typedef": "InputActionSetHandle_t", "type": "uint64" },
+    { "typedef": "InputDigitalActionHandle_t", "type": "uint64" },
+    { "typedef": "InputAnalogActionHandle_t", "type": "uint64" },
+    { "typedef": "PublishedFileId_t", "type": "uint64" },
+    { "typedef": "UGCQueryHandle_t", "type": "uint64" },
+    { "typedef": "UGCUpdateHandle_t", "type": "uint64" },
+    { "typedef": "ScreenshotHandle", "type": "uint32" },
+    { "typedef": "RemotePlaySessionID_t", "type": "uint32" },
+    { "typedef": "SteamInventoryResult_t", "type": "int32" },
+    { "typedef": "SteamItemDef_t", "type": "int32" },
+    { "typedef": "SteamItemInstanceID_t", "type": "uint64" },
+    { "typedef": "SteamAPIWarningMessageHook_t", "type": "void (*)(int, const char *)" }
+  ],
+  "consts": [
+    { "constname": "k_uAppIdInvalid", "consttype": "AppId_t", "constval": "0" },
+    { "constname": "k_uDepotIdInvalid", "consttype": "DepotId_t", "constval": "0" },
+    { "constname": "k_uAPICallInvalid", "consttype": "SteamAPICall_t", "constval": "0" },
+    { "constname": "k_HAuthTicketInvalid", "consttype": "HAuthTicket", "constval": "0" },
+    { "constname": "k_HSteamNetConnection_Invalid", "consttype": "HSteamNetConnection", "constval": "0" },
+    { "constname": "k_HSteamListenSocket_Invalid", "consttype": "HSteamListenSocket", "constval": "0" },
+    { "constname": "k_cchMaxSteamErrMsg", "consttype": "int", "constval": "1024" }
+  ],
+  "enums": [
+    {
+      "enumname": "EResult",
+      "values": [
+        { "name": "k_EResultNone", "value": "0" },
+        { "name": "k_EResultOK", "value": "1" },
+        { "name": "k_EResultFail", "value": "2" },
+        { "name": "k_EResultNoConnection", "value": "3" },
+        { "name": "k_EResultInvalidPassword", "value": "5" },
+        { "name": "k_EResultLoggedInElsewhere", "value": "6" },
+        { "name": "k_EResultInvalidProtocolVer", "value": "7" },
+        { "name": "k_EResultInvalidParam", "value": "8" },
+        { "name": "k_EResultFileNotFound", "value": "9" },
+        { "name": "k_EResultBusy", "value": "10" },
+        { "name": "k_EResultInvalidState", "value": "11" },
+        { "name": "k_EResultInvalidName", "value": "12" },
+        { "name": "k_EResultAccessDenied", "value": "15" },
+        { "name": "k_EResultTimeout", "value": "16" },
+        { "name": "k_EResultBanned", "value": "17" },
+        { "name": "k_EResultAccountNotFound", "value": "18" },
+        { "name": "k_EResultServiceUnavailable", "value": "20" },
+        { "name": "k_EResultNotLoggedOn", "value": "21" },
+        { "name": "k_EResultPending", "value": "22" },
+        { "name": "k_EResultLimitExceeded", "value": "25" },
+        { "name": "k_EResultRevoked", "value": "26" },
+        { "name": "k_EResultExpired", "value": "27" },
+        { "name": "k_EResultDuplicateRequest", "value": "29" },
+        { "name": "k_EResultRateLimitExceeded", "value": "84" },
+        { "name": "k_EResultOKAlias", "value": "1" }
+      ]
+    },
+    {
+      "enumname": "ESteamAPIInitResult",
+      "values": [
+        { "name": "k_ESteamAPIInitResult_OK", "value": "0" },
+        { "name": "k_ESteamAPIInitResult_FailedGeneric", "value": "1" },
+        { "name": "k_ESteamAPIInitResult_NoSteamClient", "value": "2" },
+        { "name": "k_ESteamAPIInitResult_VersionMismatch", "value": "3" }
+      ]
+    },
+    {
+      "enumname": "EUniverse",
+      "values": [
+        { "name": "k_EUniverseInvalid", "value": "0" },
+        { "name": "k_EUniversePublic", "value": "1" },
+        { "name": "k_EUniverseBeta", "value": "2" },
+        { "name": "k_EUniverseInternal", "value": "3" },
+        { "name": "k_EUniverseDev", "value": "4" }
+      ]
+    },
+    {
+      "enumname": "EAccountType",
+      "values": [
+        { "name": "k_EAccountTypeInvalid", "value": "0" },
+        { "name": "k_EAccountTypeIndividual", "value": "1" },
+        { "name": "k_EAccountTypeMultiseat", "value": "2" },
+        { "name": "k_EAccountTypeGameServer", "value": "3" },
+        { "name": "k_EAccountTypeAnonGameServer", "value": "4" },
+        { "name": "k_EAccountTypePending", "value": "5" },
+        { "name": "k_EAccountTypeContentServer", "value": "6" },
+        { "name": "k_EAccountTypeClan", "value": "7" },
+        { "name": "k_EAccountTypeChat", "value": "8" },
+        { "name": "k_EAccountTypeConsoleUser", "value": "9" },
+        { "name": "k_EAccountTypeAnonUser", "value": "10" }
+      ]
+    },
+    {
+      "enumname": "EPersonaState",
+      "values": [
+        { "name": "k_EPersonaStateOffline", "value": "0" },
+        { "name": "k_EPersonaStateOnline", "value": "1" },
+        { "name": "k_EPersonaStateBusy", "value": "2" },
+        { "name": "k_EPersonaStateAway", "value": "3" },
+        { "name": "k_EPersonaStateSnooze", "value": "4" },
+        { "name": "k_EPersonaStateLookingToTrade", "value": "5" },
+        { "name": "k_EPersonaStateLookingToPlay", "value": "6" },
+        { "name": "k_EPersonaStateInvisible", "value": "7" },
+        { "name": "k_EPersonaStateMax", "value": "8" }
+      ]
+    },
+    {
+      "enumname": "EFriendFlags",
+      "values": [
+        { "name": "k_EFriendFlagNone", "value": "0" },
+        { "name": "k_EFriendFlagImmediate", "value": "4" },
+        { "name": "k_EFriendFlagAll", "value": "65535" }
+      ]
+    },
+    {
+      "enumname": "ELobbyType",
+      "values": [
+        { "name": "k_ELobbyTypePrivate", "value": "0" },
+        { "name": "k_ELobbyTypeFriendsOnly", "value": "1" },
+        { "name": "k_ELobbyTypePublic", "value": "2" },
+        { "name": "k_ELobbyTypeInvisible", "value": "3" }
+      ]
+    },
+    {
+      "enumname": "EGamepadTextInputMode",
+      "values": [
+        { "name": "k_EGamepadTextInputModeNormal", "value": "0" },
+        { "name": "k_EGamepadTextInputModePassword", "value": "1" }
+      ]
+    },
+    {
+      "enumname": "EGamepadTextInputLineMode",
+      "values": [
+        { "name": "k_EGamepadTextInputLineModeSingleLine", "value": "0" },
+        { "name": "k_EGamepadTextInputLineModeMultipleLines", "value": "1" }
+      ]
+    },
+    {
+      "enumname": "EServerMode",
+      "values": [
+        { "name": "eServerModeInvalid", "value": "0" },
+        { "name": "eServerModeNoAuthentication", "value": "1" },
+        { "name": "eServerModeAuthentication", "value": "2" },
+        { "name": "eServerModeAuthenticationAndSecure", "value": "3" }
+      ]
+    },
+    {
+      "enumname": "ETimelineGameMode",
+      "values": [
+        { "name": "k_ETimelineGameMode_Invalid", "value": "0" },
+        { "name": "k_ETimelineGameMode_Playing", "value": "1" },
+        { "name": "k_ETimelineGameMode_Staging", "value": "2" },
+        { "name": "k_ETimelineGameMode_Menus", "value": "3" },
+        { "name": "k_ETimelineGameMode_LoadingScreen", "value": "4" }
+      ]
+    },
+    {
+      "enumname": "ETimelineEventClipPriority",
+      "values": [
+        { "name": "k_ETimelineEventClipPriority_Invalid", "value": "0" },
+        { "name": "k_ETimelineEventClipPriority_None", "value": "1" },
+        { "name": "k_ETimelineEventClipPriority_Standard", "value": "2" },
+        { "name": "k_ETimelineEventClipPriority_Featured", "value": "3" }
+      ]
+    },
+    {
+      "enumname": "EUGCQuery",
+      "values": [
+        { "name": "k_EUGCQuery_RankedByVote", "value": "0" },
+        { "name": "k_EUGCQuery_RankedByPublicationDate", "value": "1" }
+      ]
+    },
+    {
+      "enumname": "EUGCMatchingUGCType",
+      "values": [
+        { "name": "k_EUGCMatchingUGCType_Items", "value": "0" },
+        { "name": "k_EUGCMatchingUGCType_All", "value": "-1" }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "struct": "CallbackMsg_t",
+      "fields": [
+        { "fieldname": "m_hSteamUser", "fieldtype": "HSteamUser" },
+        { "fieldname": "m_iCallback", "fieldtype": "int" },
+        { "fieldname": "m_pubParam", "fieldtype": "uint8 *" },
+        { "fieldname": "m_cubParam", "fieldtype": "int" }
+      ]
+    },
+    {
+      "struct": "ValvePackingSentinel_t",
+      "fields": [
+        { "fieldname": "m_u32", "fieldtype": "uint32" },
+        { "fieldname": "m_u64", "fieldtype": "uint64" },
+        { "fieldname": "m_u16", "fieldtype": "uint16" },
+        { "fieldname": "m_d", "fieldtype": "double" }
+      ]
+    },
+    {
+      "struct": "SteamNetworkingIPAddr",
+      "fields": [
+        { "fieldname": "m_ipv6", "fieldtype": "uint8 [16]" },
+        { "fieldname": "m_port", "fieldtype": "uint16" }
+      ]
+    },
+    {
+      "struct": "SteamNetworkingIdentity",
+      "fields": [
+        { "fieldname": "m_eType", "fieldtype": "int" },
+        { "fieldname": "m_cbSize", "fieldtype": "int" },
+        { "fieldname": "m_steamID64", "fieldtype": "uint64" }
+      ]
+    },
+    {
+      "struct": "SteamIPAddress_t",
+      "fields": [
+        { "fieldname": "m_rgubIPv6", "fieldtype": "uint8 [16]" },
+        { "fieldname": "m_eType", "fieldtype": "int" }
+      ]
+    },
+    {
+      "struct": "InputDigitalActionData_t",
+      "fields": [
+        { "fieldname": "bState", "fieldtype": "bool" },
+        { "fieldname": "bActive", "fieldtype": "bool" }
+      ]
+    },
+    {
+      "struct": "InputAnalogActionData_t",
+      "fields": [
+        { "fieldname": "eMode", "fieldtype": "int" },
+        { "fieldname": "x", "fieldtype": "float" },
+        { "fieldname": "y", "fieldtype": "float" },
+        { "fieldname": "bActive", "fieldtype": "bool" }
+      ]
+    },
+    {
+      "struct": "SteamNetConnectionInfo_t",
+      "fields": [
+        { "fieldname": "m_identityRemote", "fieldtype": "SteamNetworkingIdentity" },
+        { "fieldname": "m_nUserData", "fieldtype": "int64" },
+        { "fieldname": "m_hListenSocket", "fieldtype": "HSteamListenSocket" },
+        { "fieldname": "m_addrRemote", "fieldtype": "SteamNetworkingIPAddr" },
+        { "fieldname": "m_eState", "fieldtype": "int" }
+      ]
+    },
+    {
+      "struct": "SteamNetworkingConfigValue_t",
+      "fields": [
+        { "fieldname": "m_eValue", "fieldtype": "int" },
+        { "fieldname": "m_eDataType", "fieldtype": "int" },
+        { "fieldname": "m_int64", "fieldtype": "int64" }
+      ]
+    }
+  ],
+  "callback_structs": [
+    {
+      "struct": "SteamServersConnected_t",
+      "callback_id": 101,
+      "fields": []
+    },
+    {
+      "struct": "GameOverlayActivated_t",
+      "callback_id": 331,
+      "fields": [
+        { "fieldname": "m_bActive", "fieldtype": "uint8" },
+        { "fieldname": "m_bUserInitiated", "fieldtype": "bool" },
+        { "fieldname": "m_nAppID", "fieldtype": "AppId_t" },
+        { "fieldname": "m_dwOverlayPID", "fieldtype": "uint32" }
+      ]
+    },
+    {
+      "struct": "LobbyCreated_t",
+      "callback_id": 513,
+      "fields": [
+        { "fieldname": "m_eResult", "fieldtype": "EResult" },
+        { "fieldname": "m_ulSteamIDLobby", "fieldtype": "uint64" }
+      ]
+    },
+    {
+      "struct": "LobbyEnter_t",
+      "callback_id": 504,
+      "fields": [
+        { "fieldname": "m_ulSteamIDLobby", "fieldtype": "uint64" },
+        { "fieldname": "m_rgfChatPermissions", "fieldtype": "uint32" },
+        { "fieldname": "m_bLocked", "fieldtype": "bool" },
+        { "fieldname": "m_EChatRoomEnterResponse", "fieldtype": "uint32" }
+      ]
+    },
+    {
+      "struct": "SteamAPICallCompleted_t",
+      "callback_id": 703,
+      "fields": [
+        { "fieldname": "m_hAsyncCall", "fieldtype": "SteamAPICall_t" },
+        { "fieldname": "m_iCallback", "fieldtype": "int" },
+        { "fieldname": "m_cubParam", "fieldtype": "uint32" }
+      ]
+    },
+    {
+      "struct": "SteamShutdown_t",
+      "callback_id": 704,
+      "fields": []
+    },
+    {
+      "struct": "UserStatsReceived_t",
+      "callback_id": 1101,
+      "fields": [
+        { "fieldname": "m_nGameID", "fieldtype": "uint64" },
+        { "fieldname": "m_eResult", "fieldtype": "EResult" },
+        { "fieldname": "m_steamIDUser", "fieldtype": "CSteamID" }
+      ]
+    },
+    {
+      "struct": "SteamUGCQueryCompleted_t",
+      "callback_id": 3401,
+      "fields": [
+        { "fieldname": "m_handle", "fieldtype": "UGCQueryHandle_t" },
+        { "fieldname": "m_eResult", "fieldtype": "EResult" },
+        { "fieldname": "m_unNumResultsReturned", "fieldtype": "uint32" },
+        { "fieldname": "m_unTotalMatchingResults", "fieldtype": "uint32" },
+        { "fieldname": "m_bCachedData", "fieldtype": "bool" }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "classname": "ISteamClient",
+      "version_string": "SteamClient021",
+      "methods": [
+        {
+          "methodname": "SetWarningMessageHook",
+          "methodname_flat": "SteamAPI_ISteamClient_SetWarningMessageHook",
+          "returntype": "void",
+          "params": [
+            { "paramname": "pFunction", "paramtype": "SteamAPIWarningMessageHook_t" }
+          ]
+        },
+        {
+          "methodname": "GetISteamUser",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamUser",
+          "returntype": "ISteamUser *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamFriends",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamFriends",
+          "returntype": "ISteamFriends *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamUserStats",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamUserStats",
+          "returntype": "ISteamUserStats *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamApps",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamApps",
+          "returntype": "ISteamApps *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamRemoteStorage",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamRemoteStorage",
+          "returntype": "ISteamRemoteStorage *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamUtils",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamUtils",
+          "returntype": "ISteamUtils *",
+          "params": [
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamMatchmaking",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamMatchmaking",
+          "returntype": "ISteamMatchmaking *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamInput",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamInput",
+          "returntype": "ISteamInput *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamUGC",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamUGC",
+          "returntype": "ISteamUGC *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamScreenshots",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamScreenshots",
+          "returntype": "ISteamScreenshots *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamTimeline",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamTimeline",
+          "returntype": "ISteamTimeline *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamRemotePlay",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamRemotePlay",
+          "returntype": "ISteamRemotePlay *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetISteamInventory",
+          "methodname_flat": "SteamAPI_ISteamClient_GetISteamInventory",
+          "returntype": "ISteamInventory *",
+          "params": [
+            { "paramname": "hSteamUser", "paramtype": "HSteamUser" },
+            { "paramname": "hSteamPipe", "paramtype": "HSteamPipe" },
+            { "paramname": "pchVersion", "paramtype": "const char *" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamUser",
+      "version_string": "SteamUser023",
+      "methods": [
+        {
+          "methodname": "BLoggedOn",
+          "methodname_flat": "SteamAPI_ISteamUser_BLoggedOn",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "GetSteamID",
+          "methodname_flat": "SteamAPI_ISteamUser_GetSteamID",
+          "returntype": "CSteamID",
+          "params": []
+        },
+        {
+          "methodname": "GetPlayerSteamLevel",
+          "methodname_flat": "SteamAPI_ISteamUser_GetPlayerSteamLevel",
+          "returntype": "int",
+          "params": []
+        },
+        {
+          "methodname": "GetAuthSessionTicket",
+          "methodname_flat": "SteamAPI_ISteamUser_GetAuthSessionTicket",
+          "returntype": "HAuthTicket",
+          "params": [
+            { "paramname": "pTicket", "paramtype": "void *" },
+            { "paramname": "cbMaxTicket", "paramtype": "int" },
+            { "paramname": "pcbTicket", "paramtype": "uint32 *" },
+            { "paramname": "pSteamNetworkingIdentity", "paramtype": "const SteamNetworkingIdentity *" }
+          ]
+        },
+        {
+          "methodname": "CancelAuthTicket",
+          "methodname_flat": "SteamAPI_ISteamUser_CancelAuthTicket",
+          "returntype": "void",
+          "params": [
+            { "paramname": "hAuthTicket", "paramtype": "HAuthTicket" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamFriends",
+      "version_string": "SteamFriends017",
+      "methods": [
+        {
+          "methodname": "GetPersonaName",
+          "methodname_flat": "SteamAPI_ISteamFriends_GetPersonaName",
+          "returntype": "const char *",
+          "params": []
+        },
+        {
+          "methodname": "GetPersonaState",
+          "methodname_flat": "SteamAPI_ISteamFriends_GetPersonaState",
+          "returntype": "EPersonaState",
+          "params": []
+        },
+        {
+          "methodname": "GetFriendCount",
+          "methodname_flat": "SteamAPI_ISteamFriends_GetFriendCount",
+          "returntype": "int",
+          "params": [
+            { "paramname": "iFriendFlags", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "GetFriendByIndex",
+          "methodname_flat": "SteamAPI_ISteamFriends_GetFriendByIndex",
+          "returntype": "CSteamID",
+          "params": [
+            { "paramname": "iFriend", "paramtype": "int" },
+            { "paramname": "iFriendFlags", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "GetFriendPersonaName",
+          "methodname_flat": "SteamAPI_ISteamFriends_GetFriendPersonaName",
+          "returntype": "const char *",
+          "params": [
+            { "paramname": "steamIDFriend", "paramtype": "CSteamID" }
+          ]
+        },
+        {
+          "methodname": "SetRichPresence",
+          "methodname_flat": "SteamAPI_ISteamFriends_SetRichPresence",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchKey", "paramtype": "const char *" },
+            { "paramname": "pchValue", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "ClearRichPresence",
+          "methodname_flat": "SteamAPI_ISteamFriends_ClearRichPresence",
+          "returntype": "void",
+          "params": []
+        }
+      ]
+    },
+    {
+      "classname": "ISteamUserStats",
+      "version_string": "STEAMUSERSTATS_INTERFACE_VERSION013",
+      "methods": [
+        {
+          "methodname": "GetStatInt32",
+          "methodname_flat": "SteamAPI_ISteamUserStats_GetStatInt32",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchName", "paramtype": "const char *" },
+            { "paramname": "pData", "paramtype": "int32 *" }
+          ]
+        },
+        {
+          "methodname": "SetStatInt32",
+          "methodname_flat": "SteamAPI_ISteamUserStats_SetStatInt32",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchName", "paramtype": "const char *" },
+            { "paramname": "nData", "paramtype": "int32" }
+          ]
+        },
+        {
+          "methodname": "GetAchievement",
+          "methodname_flat": "SteamAPI_ISteamUserStats_GetAchievement",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchName", "paramtype": "const char *" },
+            { "paramname": "pbAchieved", "paramtype": "bool *" }
+          ]
+        },
+        {
+          "methodname": "SetAchievement",
+          "methodname_flat": "SteamAPI_ISteamUserStats_SetAchievement",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchName", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "ClearAchievement",
+          "methodname_flat": "SteamAPI_ISteamUserStats_ClearAchievement",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchName", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "StoreStats",
+          "methodname_flat": "SteamAPI_ISteamUserStats_StoreStats",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "RequestUserStats",
+          "methodname_flat": "SteamAPI_ISteamUserStats_RequestUserStats",
+          "returntype": "SteamAPICall_t",
+          "params": [
+            { "paramname": "steamIDUser", "paramtype": "CSteamID" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamApps",
+      "version_string": "STEAMAPPS_INTERFACE_VERSION008",
+      "methods": [
+        {
+          "methodname": "BIsSubscribed",
+          "methodname_flat": "SteamAPI_ISteamApps_BIsSubscribed",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "BIsDlcInstalled",
+          "methodname_flat": "SteamAPI_ISteamApps_BIsDlcInstalled",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "appID", "paramtype": "AppId_t" }
+          ]
+        },
+        {
+          "methodname": "GetCurrentGameLanguage",
+          "methodname_flat": "SteamAPI_ISteamApps_GetCurrentGameLanguage",
+          "returntype": "const char *",
+          "params": []
+        },
+        {
+          "methodname": "GetDLCCount",
+          "methodname_flat": "SteamAPI_ISteamApps_GetDLCCount",
+          "returntype": "int",
+          "params": []
+        },
+        {
+          "methodname": "BGetDLCDataByIndex",
+          "methodname_flat": "SteamAPI_ISteamApps_BGetDLCDataByIndex",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "iDLC", "paramtype": "int" },
+            { "paramname": "pAppID", "paramtype": "AppId_t *" },
+            { "paramname": "pbAvailable", "paramtype": "bool *" },
+            { "paramname": "pchName", "paramtype": "char *" },
+            { "paramname": "cchNameBufferSize", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "GetAppBuildId",
+          "methodname_flat": "SteamAPI_ISteamApps_GetAppBuildId",
+          "returntype": "int",
+          "params": []
+        }
+      ]
+    },
+    {
+      "classname": "ISteamRemoteStorage",
+      "version_string": "STEAMREMOTESTORAGE_INTERFACE_VERSION016",
+      "methods": [
+        {
+          "methodname": "FileWrite",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_FileWrite",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchFile", "paramtype": "const char *" },
+            { "paramname": "pvData", "paramtype": "const void *" },
+            { "paramname": "cubData", "paramtype": "int32" }
+          ]
+        },
+        {
+          "methodname": "FileRead",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_FileRead",
+          "returntype": "int32",
+          "params": [
+            { "paramname": "pchFile", "paramtype": "const char *" },
+            { "paramname": "pvData", "paramtype": "void *" },
+            { "paramname": "cubDataToRead", "paramtype": "int32" }
+          ]
+        },
+        {
+          "methodname": "FileDelete",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_FileDelete",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchFile", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "FileExists",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_FileExists",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchFile", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetFileSize",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_GetFileSize",
+          "returntype": "int32",
+          "params": [
+            { "paramname": "pchFile", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetFileCount",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_GetFileCount",
+          "returntype": "int32",
+          "params": []
+        },
+        {
+          "methodname": "GetFileNameAndSize",
+          "methodname_flat": "SteamAPI_ISteamRemoteStorage_GetFileNameAndSize",
+          "returntype": "const char *",
+          "params": [
+            { "paramname": "iFile", "paramtype": "int" },
+            { "paramname": "pnFileSizeInBytes", "paramtype": "int32 *" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamUtils",
+      "version_string": "SteamUtils010",
+      "methods": [
+        {
+          "methodname": "GetAppID",
+          "methodname_flat": "SteamAPI_ISteamUtils_GetAppID",
+          "returntype": "uint32",
+          "params": []
+        },
+        {
+          "methodname": "GetIPCountry",
+          "methodname_flat": "SteamAPI_ISteamUtils_GetIPCountry",
+          "returntype": "const char *",
+          "params": []
+        },
+        {
+          "methodname": "IsSteamRunningOnSteamDeck",
+          "methodname_flat": "SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "ShowGamepadTextInput",
+          "methodname_flat": "SteamAPI_ISteamUtils_ShowGamepadTextInput",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "eInputMode", "paramtype": "EGamepadTextInputMode" },
+            { "paramname": "eLineInputMode", "paramtype": "EGamepadTextInputLineMode" },
+            { "paramname": "pchDescription", "paramtype": "const char *" },
+            { "paramname": "unCharMax", "paramtype": "uint32" },
+            { "paramname": "pchExistingText", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetEnteredGamepadTextLength",
+          "methodname_flat": "SteamAPI_ISteamUtils_GetEnteredGamepadTextLength",
+          "returntype": "uint32",
+          "params": []
+        },
+        {
+          "methodname": "GetEnteredGamepadTextInput",
+          "methodname_flat": "SteamAPI_ISteamUtils_GetEnteredGamepadTextInput",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pchText", "paramtype": "char *" },
+            { "paramname": "cchText", "paramtype": "uint32" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamMatchmaking",
+      "version_string": "SteamMatchMaking009",
+      "methods": [
+        {
+          "methodname": "CreateLobby",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_CreateLobby",
+          "returntype": "SteamAPICall_t",
+          "params": [
+            { "paramname": "eLobbyType", "paramtype": "ELobbyType" },
+            { "paramname": "cMaxMembers", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "JoinLobby",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_JoinLobby",
+          "returntype": "SteamAPICall_t",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" }
+          ]
+        },
+        {
+          "methodname": "LeaveLobby",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_LeaveLobby",
+          "returntype": "void",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" }
+          ]
+        },
+        {
+          "methodname": "GetNumLobbyMembers",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_GetNumLobbyMembers",
+          "returntype": "int",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" }
+          ]
+        },
+        {
+          "methodname": "GetLobbyMemberByIndex",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex",
+          "returntype": "CSteamID",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" },
+            { "paramname": "iMember", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "GetLobbyData",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_GetLobbyData",
+          "returntype": "const char *",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" },
+            { "paramname": "pchKey", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "SetLobbyData",
+          "methodname_flat": "SteamAPI_ISteamMatchmaking_SetLobbyData",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "steamIDLobby", "paramtype": "CSteamID" },
+            { "paramname": "pchKey", "paramtype": "const char *" },
+            { "paramname": "pchValue", "paramtype": "const char *" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamNetworkingSockets",
+      "version_string": "SteamNetworkingSockets012",
+      "methods": [
+        {
+          "methodname": "CreateListenSocketIP",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP",
+          "returntype": "HSteamListenSocket",
+          "params": [
+            { "paramname": "localAddress", "paramtype": "const SteamNetworkingIPAddr *" },
+            { "paramname": "nOptions", "paramtype": "int" },
+            { "paramname": "pOptions", "paramtype": "const SteamNetworkingConfigValue_t *" }
+          ]
+        },
+        {
+          "methodname": "ConnectByIPAddress",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress",
+          "returntype": "HSteamNetConnection",
+          "params": [
+            { "paramname": "address", "paramtype": "const SteamNetworkingIPAddr *" },
+            { "paramname": "nOptions", "paramtype": "int" },
+            { "paramname": "pOptions", "paramtype": "const SteamNetworkingConfigValue_t *" }
+          ]
+        },
+        {
+          "methodname": "AcceptConnection",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_AcceptConnection",
+          "returntype": "EResult",
+          "params": [
+            { "paramname": "hConn", "paramtype": "HSteamNetConnection" }
+          ]
+        },
+        {
+          "methodname": "CloseConnection",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_CloseConnection",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "hPeer", "paramtype": "HSteamNetConnection" },
+            { "paramname": "nReason", "paramtype": "int" },
+            { "paramname": "pszDebug", "paramtype": "const char *" },
+            { "paramname": "bEnableLinger", "paramtype": "bool" }
+          ]
+        },
+        {
+          "methodname": "CloseListenSocket",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_CloseListenSocket",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "hSocket", "paramtype": "HSteamListenSocket" }
+          ]
+        },
+        {
+          "methodname": "SendMessageToConnection",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_SendMessageToConnection",
+          "returntype": "EResult",
+          "params": [
+            { "paramname": "hConn", "paramtype": "HSteamNetConnection" },
+            { "paramname": "pData", "paramtype": "const void *" },
+            { "paramname": "cbData", "paramtype": "uint32" },
+            { "paramname": "nSendFlags", "paramtype": "int" },
+            { "paramname": "pOutMessageNumber", "paramtype": "int64 *" }
+          ]
+        },
+        {
+          "methodname": "GetConnectionInfo",
+          "methodname_flat": "SteamAPI_ISteamNetworkingSockets_GetConnectionInfo",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "hConn", "paramtype": "HSteamNetConnection" },
+            { "paramname": "pInfo", "paramtype": "SteamNetConnectionInfo_t *" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamNetworkingUtils",
+      "version_string": "SteamNetworkingUtils004",
+      "methods": [
+        {
+          "methodname": "InitRelayNetworkAccess",
+          "methodname_flat": "SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess",
+          "returntype": "void",
+          "params": []
+        },
+        {
+          "methodname": "GetLocalTimestamp",
+          "methodname_flat": "SteamAPI_ISteamNetworkingUtils_GetLocalTimestamp",
+          "returntype": "int64",
+          "params": []
+        },
+        {
+          "methodname": "GetPOPCount",
+          "methodname_flat": "SteamAPI_ISteamNetworkingUtils_GetPOPCount",
+          "returntype": "int",
+          "params": []
+        }
+      ]
+    },
+    {
+      "classname": "ISteamInput",
+      "version_string": "SteamInput006",
+      "methods": [
+        {
+          "methodname": "Init",
+          "methodname_flat": "SteamAPI_ISteamInput_Init",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "bExplicitlyCallRunFrame", "paramtype": "bool" }
+          ]
+        },
+        {
+          "methodname": "Shutdown",
+          "methodname_flat": "SteamAPI_ISteamInput_Shutdown",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "RunFrame",
+          "methodname_flat": "SteamAPI_ISteamInput_RunFrame",
+          "returntype": "void",
+          "params": [
+            { "paramname": "bReservedValue", "paramtype": "bool" }
+          ]
+        },
+        {
+          "methodname": "GetConnectedControllers",
+          "methodname_flat": "SteamAPI_ISteamInput_GetConnectedControllers",
+          "returntype": "int",
+          "params": [
+            { "paramname": "handlesOut", "paramtype": "InputHandle_t *" }
+          ]
+        },
+        {
+          "methodname": "GetActionSetHandle",
+          "methodname_flat": "SteamAPI_ISteamInput_GetActionSetHandle",
+          "returntype": "InputActionSetHandle_t",
+          "params": [
+            { "paramname": "pszActionSetName", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "ActivateActionSet",
+          "methodname_flat": "SteamAPI_ISteamInput_ActivateActionSet",
+          "returntype": "void",
+          "params": [
+            { "paramname": "inputHandle", "paramtype": "InputHandle_t" },
+            { "paramname": "actionSetHandle", "paramtype": "InputActionSetHandle_t" }
+          ]
+        },
+        {
+          "methodname": "GetDigitalActionHandle",
+          "methodname_flat": "SteamAPI_ISteamInput_GetDigitalActionHandle",
+          "returntype": "InputDigitalActionHandle_t",
+          "params": [
+            { "paramname": "pszActionName", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetDigitalActionData",
+          "methodname_flat": "SteamAPI_ISteamInput_GetDigitalActionData",
+          "returntype": "InputDigitalActionData_t",
+          "params": [
+            { "paramname": "inputHandle", "paramtype": "InputHandle_t" },
+            { "paramname": "digitalActionHandle", "paramtype": "InputDigitalActionHandle_t" }
+          ]
+        },
+        {
+          "methodname": "GetAnalogActionHandle",
+          "methodname_flat": "SteamAPI_ISteamInput_GetAnalogActionHandle",
+          "returntype": "InputAnalogActionHandle_t",
+          "params": [
+            { "paramname": "pszActionName", "paramtype": "const char *" }
+          ]
+        },
+        {
+          "methodname": "GetAnalogActionData",
+          "methodname_flat": "SteamAPI_ISteamInput_GetAnalogActionData",
+          "returntype": "InputAnalogActionData_t",
+          "params": [
+            { "paramname": "inputHandle", "paramtype": "InputHandle_t" },
+            { "paramname": "analogActionHandle", "paramtype": "InputAnalogActionHandle_t" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamUGC",
+      "version_string": "STEAMUGC_INTERFACE_VERSION020",
+      "methods": [
+        {
+          "methodname": "CreateQueryAllUGCRequestPage",
+          "methodname_flat": "SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage",
+          "returntype": "UGCQueryHandle_t",
+          "params": [
+            { "paramname": "eQueryType", "paramtype": "EUGCQuery" },
+            { "paramname": "eMatchingeMatchingUGCTypeFileType", "paramtype": "EUGCMatchingUGCType" },
+            { "paramname": "nCreatorAppID", "paramtype": "AppId_t" },
+            { "paramname": "nConsumerAppID", "paramtype": "AppId_t" },
+            { "paramname": "unPage", "paramtype": "uint32" }
+          ]
+        },
+        {
+          "methodname": "SendQueryUGCRequest",
+          "methodname_flat": "SteamAPI_ISteamUGC_SendQueryUGCRequest",
+          "returntype": "SteamAPICall_t",
+          "params": [
+            { "paramname": "handle", "paramtype": "UGCQueryHandle_t" }
+          ]
+        },
+        {
+          "methodname": "ReleaseQueryUGCRequest",
+          "methodname_flat": "SteamAPI_ISteamUGC_ReleaseQueryUGCRequest",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "handle", "paramtype": "UGCQueryHandle_t" }
+          ]
+        },
+        {
+          "methodname": "GetNumSubscribedItems",
+          "methodname_flat": "SteamAPI_ISteamUGC_GetNumSubscribedItems",
+          "returntype": "uint32",
+          "params": []
+        },
+        {
+          "methodname": "GetSubscribedItems",
+          "methodname_flat": "SteamAPI_ISteamUGC_GetSubscribedItems",
+          "returntype": "uint32",
+          "params": [
+            { "paramname": "pvecPublishedFileID", "paramtype": "PublishedFileId_t *" },
+            { "paramname": "cMaxEntries", "paramtype": "uint32" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamScreenshots",
+      "version_string": "STEAMSCREENSHOTS_INTERFACE_VERSION003",
+      "methods": [
+        {
+          "methodname": "TriggerScreenshot",
+          "methodname_flat": "SteamAPI_ISteamScreenshots_TriggerScreenshot",
+          "returntype": "void",
+          "params": []
+        },
+        {
+          "methodname": "HookScreenshots",
+          "methodname_flat": "SteamAPI_ISteamScreenshots_HookScreenshots",
+          "returntype": "void",
+          "params": [
+            { "paramname": "bHook", "paramtype": "bool" }
+          ]
+        },
+        {
+          "methodname": "IsScreenshotsHooked",
+          "methodname_flat": "SteamAPI_ISteamScreenshots_IsScreenshotsHooked",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "WriteScreenshot",
+          "methodname_flat": "SteamAPI_ISteamScreenshots_WriteScreenshot",
+          "returntype": "ScreenshotHandle",
+          "params": [
+            { "paramname": "pubRGB", "paramtype": "void *" },
+            { "paramname": "cubRGB", "paramtype": "uint32" },
+            { "paramname": "nWidth", "paramtype": "int" },
+            { "paramname": "nHeight", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "SetLocation",
+          "methodname_flat": "SteamAPI_ISteamScreenshots_SetLocation",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "hScreenshot", "paramtype": "ScreenshotHandle" },
+            { "paramname": "pchLocation", "paramtype": "const char *" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamTimeline",
+      "version_string": "STEAMTIMELINE_INTERFACE_VERSION004",
+      "methods": [
+        {
+          "methodname": "SetTimelineTooltip",
+          "methodname_flat": "SteamAPI_ISteamTimeline_SetTimelineTooltip",
+          "returntype": "void",
+          "params": [
+            { "paramname": "pchDescription", "paramtype": "const char *" },
+            { "paramname": "flTimeDelta", "paramtype": "float" }
+          ]
+        },
+        {
+          "methodname": "ClearTimelineTooltip",
+          "methodname_flat": "SteamAPI_ISteamTimeline_ClearTimelineTooltip",
+          "returntype": "void",
+          "params": [
+            { "paramname": "flTimeDelta", "paramtype": "float" }
+          ]
+        },
+        {
+          "methodname": "SetTimelineGameMode",
+          "methodname_flat": "SteamAPI_ISteamTimeline_SetTimelineGameMode",
+          "returntype": "void",
+          "params": [
+            { "paramname": "eMode", "paramtype": "ETimelineGameMode" }
+          ]
+        },
+        {
+          "methodname": "AddInstantaneousTimelineEvent",
+          "methodname_flat": "SteamAPI_ISteamTimeline_AddInstantaneousTimelineEvent",
+          "returntype": "uint64",
+          "params": [
+            { "paramname": "pchTitle", "paramtype": "const char *" },
+            { "paramname": "pchDescription", "paramtype": "const char *" },
+            { "paramname": "pchIcon", "paramtype": "const char *" },
+            { "paramname": "unIconPriority", "paramtype": "uint32" },
+            { "paramname": "flStartOffsetSeconds", "paramtype": "float" },
+            { "paramname": "ePossibleClip", "paramtype": "ETimelineEventClipPriority" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamRemotePlay",
+      "version_string": "STEAMREMOTEPLAY_INTERFACE_VERSION002",
+      "methods": [
+        {
+          "methodname": "GetSessionCount",
+          "methodname_flat": "SteamAPI_ISteamRemotePlay_GetSessionCount",
+          "returntype": "uint32",
+          "params": []
+        },
+        {
+          "methodname": "GetSessionID",
+          "methodname_flat": "SteamAPI_ISteamRemotePlay_GetSessionID",
+          "returntype": "RemotePlaySessionID_t",
+          "params": [
+            { "paramname": "iSessionIndex", "paramtype": "int" }
+          ]
+        },
+        {
+          "methodname": "GetSessionSteamID",
+          "methodname_flat": "SteamAPI_ISteamRemotePlay_GetSessionSteamID",
+          "returntype": "CSteamID",
+          "params": [
+            { "paramname": "unSessionID", "paramtype": "RemotePlaySessionID_t" }
+          ]
+        },
+        {
+          "methodname": "GetSessionClientName",
+          "methodname_flat": "SteamAPI_ISteamRemotePlay_GetSessionClientName",
+          "returntype": "const char *",
+          "params": [
+            { "paramname": "unSessionID", "paramtype": "RemotePlaySessionID_t" }
+          ]
+        },
+        {
+          "methodname": "BSendRemotePlayTogetherInvite",
+          "methodname_flat": "SteamAPI_ISteamRemotePlay_BSendRemotePlayTogetherInvite",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "steamIDFriend", "paramtype": "CSteamID" }
+          ]
+        }
+      ]
+    },
+    {
+      "classname": "ISteamInventory",
+      "version_string": "STEAMINVENTORY_INTERFACE_VERSION003",
+      "methods": [
+        {
+          "methodname": "GetResultStatus",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetResultStatus",
+          "returntype": "EResult",
+          "params": [
+            { "paramname": "resultHandle", "paramtype": "SteamInventoryResult_t" }
+          ]
+        },
+        {
+          "methodname": "GetAllItems",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetAllItems",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pResultHandle", "paramtype": "SteamInventoryResult_t *" }
+          ]
+        },
+        {
+          "methodname": "DestroyResult",
+          "methodname_flat": "SteamAPI_ISteamInventory_DestroyResult",
+          "returntype": "void",
+          "params": [
+            { "paramname": "resultHandle", "paramtype": "SteamInventoryResult_t" }
+          ]
+        },
+        {
+          "methodname": "LoadItemDefinitions",
+          "methodname_flat": "SteamAPI_ISteamInventory_LoadItemDefinitions",
+          "returntype": "bool",
+          "params": []
+        },
+        {
+          "methodname": "GetItemDefinitionIDs",
+          "methodname_flat": "SteamAPI_ISteamInventory_GetItemDefinitionIDs",
+          "returntype": "bool",
+          "params": [
+            { "paramname": "pItemDefIDs", "paramtype": "SteamItemDef_t *" },
+            { "paramname": "punItemDefIDsArraySize", "paramtype": "uint32 *" }
+          ]
+        }
+      ]
+    }
+  ]
+}
