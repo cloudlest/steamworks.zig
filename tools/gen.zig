@@ -289,7 +289,7 @@ pub fn generateRawZig(
     try w.writeAll("}\n\n");
     try w.writeAll("pub const SteamErrMsg = [1024]u8;\n\n");
 
-    try emitTypedefs(w, root.object);
+    try emitTypedefs(gpa, w, root.object);
     try emitConsts(w, root.object);
     try emitEnums(gpa, w, root.object);
     try emitInterfacesOpaque(w, root.object);
@@ -347,7 +347,7 @@ pub fn generateAbiCheckCpp(
     return out.toOwnedSlice();
 }
 
-fn emitTypedefs(w: *std.Io.Writer, root: std.json.ObjectMap) !void {
+fn emitTypedefs(gpa: Allocator, w: *std.Io.Writer, root: std.json.ObjectMap) !void {
     const typedefs = getArray(root, "typedefs") orelse return;
     for (typedefs) |item| {
         if (item != .object) continue;
@@ -356,7 +356,8 @@ fn emitTypedefs(w: *std.Io.Writer, root: std.json.ObjectMap) !void {
 
         if (std.mem.eql(u8, name, "SteamErrMsg")) continue;
 
-        const zig_type = mapCType(c_type, .typedef_target);
+        const zig_type = try mapCTypeAlloc(gpa, c_type, .typedef_target);
+        defer gpa.free(zig_type);
         try w.print("pub const {s} = {s};\n", .{ name, zig_type });
     }
     try w.writeByte('\n');
@@ -689,6 +690,40 @@ fn mapCTypeAlloc(gpa: Allocator, c_type_raw: []const u8, ctx: TypeContext) ![]u8
     const direct = mapCType(c_type, ctx);
     if (!std.mem.eql(u8, direct, c_type)) {
         return gpa.dupe(u8, direct);
+    }
+
+    if (std.mem.indexOf(u8, c_type, "(*)")) |marker| {
+        const ret_c = std.mem.trim(u8, c_type[0..marker], " \t");
+        const after_marker = std.mem.trimStart(u8, c_type[marker + "(*)".len ..], " \t");
+        if (after_marker.len >= 2 and after_marker[0] == '(') {
+            const close_idx = std.mem.lastIndexOfScalar(u8, after_marker, ')') orelse
+                return gpa.dupe(u8, c_type);
+            const params_c = std.mem.trim(u8, after_marker[1..close_idx], " \t");
+
+            var out: std.Io.Writer.Allocating = .init(gpa);
+            errdefer out.deinit();
+            const ow = &out.writer;
+
+            try ow.writeAll("?*const fn (");
+            var first_param = true;
+            var params_it = std.mem.splitScalar(u8, params_c, ',');
+            while (params_it.next()) |raw_param| {
+                const param_c = std.mem.trim(u8, raw_param, " \t");
+                if (param_c.len == 0 or std.mem.eql(u8, param_c, "void")) continue;
+                const param_zig = try mapCTypeAlloc(gpa, param_c, .param);
+                defer gpa.free(param_zig);
+                if (!first_param) try ow.writeAll(", ");
+                try ow.writeAll(param_zig);
+                first_param = false;
+            }
+            try ow.writeAll(") callconv(.c) ");
+
+            const ret_zig = try mapCTypeAlloc(gpa, ret_c, .return_type);
+            defer gpa.free(ret_zig);
+            try ow.writeAll(ret_zig);
+
+            return out.toOwnedSlice();
+        }
     }
 
     if (std.mem.indexOfScalar(u8, c_type, '[')) |lbracket| {
