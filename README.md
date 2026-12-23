@@ -32,17 +32,30 @@ Add the package to `build.zig.zon`:
 },
 ```
 
-Use the package hash reported by `zig fetch`. Then import the module in your build:
+Use the package hash reported by `zig fetch`. In `build.zig`, pass the SDK root and import the module:
 
 ```zig
+const sdk_root = b.path("third_party/steamworks_sdk");
 const steamworks = b.dependency("steamworks", .{
-    .steamworks_sdk = "/path/to/steamworks_sdk",
+    .target = target,
+    .optimize = optimize,
+    .steamworks_sdk = sdk_root,
 });
 
 exe.root_module.addImport("steamworks", steamworks.module("steamworks"));
+b.installArtifact(exe);
+b.installDirectory(.{
+    .source_dir = steamworks.namedLazyPath("steamworks_runtime"),
+    .install_dir = .bin,
+    .install_subdir = "",
+});
 ```
 
-The SDK path points to the SDK root containing `public/steam/steam_api.json` and the redistributable libraries. The package generator reads the API JSON and emits Zig bindings during the build.
+The SDK root contains `public/steam/steam_api.json` and `redistributable_bin/`. You can instead declare the SDK as a private tarball or path dependency in `build.zig.zon` and use `b.dependency("steamworks_sdk", .{}).path("")` as `sdk_root`. For an SDK outside the project, use `b.option(std.Build.LazyPath, "steamworks_sdk", "Path to Steamworks SDK")` to accept `-Dsteamworks_sdk=/path/to/sdk`.
+
+Ship the installed `bin/` contents together. `steamworks_runtime` contains only the target's redistributable: `libsteam_api.so`, `libsteam_api.dylib`, or `steam_api64.dll`. The binaries find that library beside them, not in the build machine's SDK directory.
+
+To load the redistributable at runtime instead of linking it, pass `.dynamic_load = true` to `b.dependency`. Keep the same install step, or pass an explicit `.dynlib_path` to `Client.init` or `GameServer.init` if you ship the library elsewhere.
 
 ## Start a client
 
@@ -94,19 +107,13 @@ The wrapper currently focuses on client and game server setup, callback dispatch
 
 ## Build this repository
 
-With Zig on your `PATH` and a Steamworks SDK available:
+Build and install the examples and their redistributable into `zig-out/bin/`:
 
 ```sh
 zig build -Dsteamworks_sdk=/path/to/steamworks_sdk
 ```
 
-To build with runtime VTable loading instead of link-time Steam API symbols:
-
-```sh
-zig build -Dsteamworks_sdk=/path/to/steamworks_sdk -Ddynamic_load=true
-```
-
-`dynamic_load` makes the generated bindings resolve through the runtime backend. It is useful when you want to load the Steam redistributable dynamically.
+Use `-Ddynamic_load=true` for runtime loading, or `zig build examples -Dsteamworks_sdk=/path/to/steamworks_sdk` to compile without installing.
 
 ## Examples and checks
 
@@ -115,7 +122,7 @@ zig build examples -Dsteamworks_sdk=/path/to/steamworks_sdk
 zig build test
 ```
 
-The examples cover client initialization, callback dispatch, and matchmaking. Unit tests use a mock backend and do not require a Steam redistributable. ABI verification is available with `zig build test-abi`; it is an opt-in check that requires the SDK and a C++ toolchain.
+The examples cover client initialization, callback dispatch, and matchmaking. Unit tests use a mock backend and run against `tests/fixtures/mini_steam_api.json` without an SDK (pass `-Dsteamworks_sdk=/path/to/steamworks_sdk` to run them against your SDK headers instead). ABI verification is available with `zig build test-abi -Dsteamworks_sdk=/path/to/steamworks_sdk`; it is an opt-in check that requires the SDK and a C++ toolchain.
 
 ## Project layout
 
