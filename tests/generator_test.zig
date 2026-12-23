@@ -88,3 +88,104 @@ test "header scanner detects pragma pack(push, 1) structs" {
     try std.testing.expectEqual(@as(usize, 1), found.items.len);
     try std.testing.expectEqualStrings("CustomPackedPacket_t", found.items[0]);
 }
+
+test "generator handles signed hex constants, nested enums, and struct methods" {
+    const allocator = std.testing.allocator;
+
+    const sample_json =
+        \\{
+        \\  "typedefs": [],
+        \\  "consts": [
+        \\    { "constname": "HSERVERQUERY_INVALID", "consttype": "int", "constval": "0xffffffff" }
+        \\  ],
+        \\  "enums": [],
+        \\  "structs": [
+        \\    {
+        \\      "struct": "SteamNetworkingIPAddr",
+        \\      "fields": [
+        \\        { "fieldname": "m_ipv6", "fieldtype": "uint8 [16]" },
+        \\        { "fieldname": "m_port", "fieldtype": "uint16" }
+        \\      ],
+        \\      "methods": [
+        \\        {
+        \\          "methodname": "Clear",
+        \\          "methodname_flat": "SteamAPI_SteamNetworkingIPAddr_Clear",
+        \\          "params": [],
+        \\          "returntype": "void"
+        \\        }
+        \\      ]
+        \\    }
+        \\  ],
+        \\  "callback_structs": [
+        \\    {
+        \\      "struct": "IPCFailure_t",
+        \\      "callback_id": 117,
+        \\      "fields": [
+        \\        { "fieldname": "m_eFailureType", "fieldtype": "uint8" }
+        \\      ],
+        \\      "enums": [
+        \\        {
+        \\          "enumname": "EFailureType",
+        \\          "values": [
+        \\            { "name": "k_EFailureFlushedCallbackQueue", "value": "0" },
+        \\            { "name": "k_EFailurePipeFail", "value": "1" }
+        \\          ]
+        \\        }
+        \\      ]
+        \\    }
+        \\  ],
+        \\  "interfaces": [
+        \\    {
+        \\      "classname": "ISteamHTMLSurface",
+        \\      "enums": [
+        \\        {
+        \\          "enumname": "EHTMLMouseCursor",
+        \\          "values": [
+        \\            { "name": "dc_user", "value": "0" },
+        \\            { "name": "dc_none", "value": "1" }
+        \\          ]
+        \\        }
+        \\      ],
+        \\      "methods": []
+        \\    }
+        \\  ]
+        \\}
+    ;
+
+    const output = try gen.generateRawZig(allocator, sample_json, .{ .mode = .vtable_only });
+    defer allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(u8, output, "pub const HSERVERQUERY_INVALID: c_int = @bitCast(@as(u32, 0xffffffff));") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "pub const IPCFailure_t_EFailureType = enum(c_int) {") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "pub const ISteamHTMLSurface_EHTMLMouseCursor = enum(c_int) {") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "SteamAPI_SteamNetworkingIPAddr_Clear: ?*const fn (self: *SteamNetworkingIPAddr) callconv(.c) void = null,") != null);
+}
+
+fn touchDecls(comptime T: type, comptime depth: usize) void {
+    @setEvalBranchQuota(1_000_000);
+    if (depth == 0) return;
+    const raw = @import("raw");
+    const ti = @typeInfo(T);
+    switch (ti) {
+        .@"struct" => |s| {
+            inline for (s.decl_names) |name| {
+                if (!raw.has_extern_links and std.mem.eql(u8, name, "linked")) continue;
+                const val = @field(T, name);
+                _ = &val;
+                if (@TypeOf(val) == type and @typeInfo(val) == .@"struct") {
+                    touchDecls(val, depth - 1);
+                }
+            }
+        },
+        else => {},
+    }
+}
+
+test "all public declarations in raw and steamworks compile cleanly" {
+    const raw = @import("raw");
+    const steamworks = @import("steamworks");
+    comptime {
+        touchDecls(raw, 2);
+        touchDecls(steamworks, 3);
+    }
+}

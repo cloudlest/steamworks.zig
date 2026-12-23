@@ -586,9 +586,28 @@ fn emitConsts(gpa: Allocator, w: *std.Io.Writer, root: std.json.ObjectMap) !void
         const zig_type = mapCType(c_type, .value);
         const zig_val = try translateConstVal(gpa, val, &type_names);
         defer gpa.free(zig_val);
-        try w.print("pub const {s}: {s} = {s};\n", .{ name, zig_type, zig_val });
+        if (signedHexBitcastType(zig_type, zig_val)) |unsigned_type| {
+            try w.print("pub const {s}: {s} = @bitCast(@as({s}, {s}));\n", .{ name, zig_type, unsigned_type, zig_val });
+        } else {
+            try w.print("pub const {s}: {s} = {s};\n", .{ name, zig_type, zig_val });
+        }
     }
     try w.writeByte('\n');
+}
+
+fn signedHexBitcastType(zig_type: []const u8, zig_val: []const u8) ?[]const u8 {
+    if (zig_val.len < 3 or zig_val[0] != '0' or (zig_val[1] != 'x' and zig_val[1] != 'X')) return null;
+    const parsed = std.fmt.parseInt(u64, zig_val, 0) catch return null;
+    if (std.mem.eql(u8, zig_type, "c_int") or std.mem.eql(u8, zig_type, "i32")) {
+        if (parsed > std.math.maxInt(i32) and parsed <= std.math.maxInt(u32)) return "u32";
+    } else if (std.mem.eql(u8, zig_type, "i64")) {
+        if (parsed > std.math.maxInt(i64)) return "u64";
+    } else if (std.mem.eql(u8, zig_type, "i16")) {
+        if (parsed > std.math.maxInt(i16) and parsed <= std.math.maxInt(u16)) return "u16";
+    } else if (std.mem.eql(u8, zig_type, "i8")) {
+        if (parsed > std.math.maxInt(i8) and parsed <= std.math.maxInt(u8)) return "u8";
+    }
+    return null;
 }
 
 const ConstToken = struct {
@@ -838,65 +857,117 @@ fn normalizeConstNumber(gpa: Allocator, text: []const u8) ![]u8 {
 }
 
 fn emitEnums(gpa: Allocator, w: *std.Io.Writer, root: std.json.ObjectMap) !void {
-    const enums = getArray(root, "enums") orelse return;
+    var emitted = std.StringHashMap(void).init(gpa);
+    defer {
+        var it = emitted.keyIterator();
+        while (it.next()) |key| gpa.free(key.*);
+        emitted.deinit();
+    }
 
-    for (enums) |item| {
-        if (item != .object) continue;
-        const raw_name = getString(item.object, "enumname") orelse continue;
-        const values = getArray(item.object, "values") orelse continue;
+    if (getArray(root, "enums")) |enums| {
+        for (enums) |item| {
+            if (item != .object) continue;
+            const raw_name = getString(item.object, "enumname") orelse continue;
+            const values = getArray(item.object, "values") orelse continue;
+            const enum_name = try sanitizeScopedName(gpa, raw_name);
+            errdefer gpa.free(enum_name);
+            if (emitted.contains(enum_name)) {
+                gpa.free(enum_name);
+                continue;
+            }
+            try emitted.put(enum_name, {});
+            try emitEnumDef(gpa, w, enum_name, values);
+        }
+    }
 
-        const enum_name = try sanitizeScopedName(gpa, raw_name);
-        defer gpa.free(enum_name);
+    const nested_sections = [_]struct { section: []const u8, owner_key: []const u8 }{
+        .{ .section = "interfaces", .owner_key = "classname" },
+        .{ .section = "structs", .owner_key = "struct" },
+        .{ .section = "callback_structs", .owner_key = "struct" },
+    };
+    for (nested_sections) |spec| {
+        const owners = getArray(root, spec.section) orelse continue;
+        for (owners) |owner| {
+            if (owner != .object) continue;
+            const owner_raw = getString(owner.object, spec.owner_key) orelse continue;
+            const nested_enums = getArray(owner.object, "enums") orelse continue;
+            const owner_clean = try sanitizeScopedName(gpa, owner_raw);
+            defer gpa.free(owner_clean);
 
-        var seen = std.AutoHashMap(i64, []const u8).init(gpa);
-        defer seen.deinit();
-
-        const AliasEntry = struct {
-            alias_name: []const u8,
-            canonical_name: []const u8,
-        };
-        var aliases: std.ArrayList(AliasEntry) = .empty;
-        defer aliases.deinit(gpa);
-
-        try w.print("pub const {s} = enum(c_int) {{\n", .{enum_name});
-
-        for (values) |entry| {
-            if (entry != .object) continue;
-            const val_name = getString(entry.object, "name") orelse continue;
-            const val_str = getString(entry.object, "value") orelse continue;
-            const parsed_val = std.fmt.parseInt(i64, val_str, 0) catch continue;
-
-            if (seen.get(parsed_val)) |canonical| {
-                try aliases.append(gpa, .{
-                    .alias_name = val_name,
-                    .canonical_name = canonical,
-                });
-            } else {
-                try seen.put(parsed_val, val_name);
-                try w.print("    {s} = {d},\n", .{ val_name, parsed_val });
+            for (nested_enums) |item| {
+                if (item != .object) continue;
+                const raw_name = getString(item.object, "enumname") orelse continue;
+                const values = getArray(item.object, "values") orelse continue;
+                const enum_name = if (std.mem.indexOf(u8, raw_name, "::") != null)
+                    try sanitizeScopedName(gpa, raw_name)
+                else
+                    try gpa.print("{s}_{s}", .{ owner_clean, raw_name });
+                errdefer gpa.free(enum_name);
+                if (emitted.contains(enum_name)) {
+                    gpa.free(enum_name);
+                    continue;
+                }
+                try emitted.put(enum_name, {});
+                try emitEnumDef(gpa, w, enum_name, values);
             }
         }
-
-        try w.writeAll("    _,\n");
-
-        if (aliases.items.len > 0) {
-            try w.writeByte('\n');
-            for (aliases.items) |alias| {
-                try w.print("    pub const {s}: @This() = .{s};\n", .{ alias.alias_name, alias.canonical_name });
-            }
-        }
-
-        try w.writeAll("};\n\n");
     }
 
     for (supplemental_enums) |entry| {
-        if (hasJsonEntry(root, "enums", "enumname", entry.name)) continue;
+        if (emitted.contains(entry.name)) continue;
         try w.print("pub const {s} = enum(c_int) {{\n", .{entry.name});
         for (entry.values) |value| {
             try w.print("    {s} = {d},\n", .{ value.name, value.value });
         }
         try w.writeAll("    _,\n};\n\n");
     }
+}
+
+fn emitEnumDef(
+    gpa: Allocator,
+    w: *std.Io.Writer,
+    enum_name: []const u8,
+    values: []const std.json.Value,
+) !void {
+    var seen = std.AutoHashMap(i64, []const u8).init(gpa);
+    defer seen.deinit();
+
+    const AliasEntry = struct {
+        alias_name: []const u8,
+        canonical_name: []const u8,
+    };
+    var aliases: std.ArrayList(AliasEntry) = .empty;
+    defer aliases.deinit(gpa);
+
+    try w.print("pub const {s} = enum(c_int) {{\n", .{enum_name});
+
+    for (values) |entry| {
+        if (entry != .object) continue;
+        const val_name = getString(entry.object, "name") orelse continue;
+        const val_str = getString(entry.object, "value") orelse continue;
+        const parsed_val = std.fmt.parseInt(i64, val_str, 0) catch continue;
+
+        if (seen.get(parsed_val)) |canonical| {
+            try aliases.append(gpa, .{
+                .alias_name = val_name,
+                .canonical_name = canonical,
+            });
+        } else {
+            try seen.put(parsed_val, val_name);
+            try w.print("    {s} = {d},\n", .{ val_name, parsed_val });
+        }
+    }
+
+    try w.writeAll("    _,\n");
+
+    if (aliases.items.len > 0) {
+        try w.writeByte('\n');
+        for (aliases.items) |alias| {
+            try w.print("    pub const {s}: @This() = .{s};\n", .{ alias.alias_name, alias.canonical_name });
+        }
+    }
+
+    try w.writeAll("};\n\n");
 }
 
 fn emitInterfacesOpaque(w: *std.Io.Writer, root: std.json.ObjectMap, options: GenerateOptions) !void {
@@ -1046,18 +1117,61 @@ fn emitExternStruct(
     try w.writeAll("};\n\n");
 }
 
+const FlatFnEntry = struct {
+    name: []const u8,
+    params: []const u8,
+    ret: []const u8,
+};
+
+fn appendFlatMethods(
+    gpa: Allocator,
+    self_type: []const u8,
+    methods: []const std.json.Value,
+    seen_names: *std.StringHashMap(void),
+    flat_fns: *std.ArrayList(FlatFnEntry),
+) !void {
+    for (methods) |method| {
+        if (method != .object) continue;
+        const flat_name = getString(method.object, "methodname_flat") orelse continue;
+        if (seen_names.contains(flat_name)) continue;
+
+        const ret_c = getString(method.object, "returntype") orelse "void";
+        const params = getArray(method.object, "params") orelse &.{};
+
+        var param_buf: std.Io.Writer.Allocating = .init(gpa);
+        defer param_buf.deinit();
+        const pw = &param_buf.writer;
+
+        try pw.print("self: *{s}", .{self_type});
+        for (params) |param| {
+            if (param != .object) continue;
+            const p_name = getString(param.object, "paramname") orelse continue;
+            const p_type_c = getString(param.object, "paramtype") orelse continue;
+            const p_type = try mapCTypeAlloc(gpa, p_type_c, .param);
+            defer gpa.free(p_type);
+
+            try pw.print(", {s}: {s}", .{ p_name, p_type });
+        }
+
+        const ret_zig = try mapCTypeAlloc(gpa, ret_c, .return_type);
+        const params_owned = try param_buf.toOwnedSlice();
+        const owned_name = try gpa.dupe(u8, flat_name);
+
+        try seen_names.put(owned_name, {});
+        try flat_fns.append(gpa, .{
+            .name = owned_name,
+            .params = params_owned,
+            .ret = ret_zig,
+        });
+    }
+}
+
 fn emitFlatBindings(
     gpa: Allocator,
     w: *std.Io.Writer,
     root: std.json.ObjectMap,
     options: GenerateOptions,
 ) !void {
-    const FlatFnEntry = struct {
-        name: []const u8,
-        params: []const u8,
-        ret: []const u8,
-    };
-
     var flat_fns: std.ArrayList(FlatFnEntry) = .empty;
     defer {
         for (flat_fns.items) |entry| {
@@ -1101,41 +1215,18 @@ fn emitFlatBindings(
                 }
             }
             const methods = getArray(iface.object, "methods") orelse continue;
+            try appendFlatMethods(gpa, class_name, methods, &seen_names, &flat_fns);
+        }
+    }
 
-            for (methods) |method| {
-                if (method != .object) continue;
-                const flat_name = getString(method.object, "methodname_flat") orelse continue;
-                if (seen_names.contains(flat_name)) continue;
-
-                const ret_c = getString(method.object, "returntype") orelse "void";
-                const params = getArray(method.object, "params") orelse &.{};
-
-                var param_buf: std.Io.Writer.Allocating = .init(gpa);
-                defer param_buf.deinit();
-                const pw = &param_buf.writer;
-
-                try pw.print("self: *{s}", .{class_name});
-                for (params) |param| {
-                    if (param != .object) continue;
-                    const p_name = getString(param.object, "paramname") orelse continue;
-                    const p_type_c = getString(param.object, "paramtype") orelse continue;
-                    const p_type = try mapCTypeAlloc(gpa, p_type_c, .param);
-                    defer gpa.free(p_type);
-
-                    try pw.print(", {s}: {s}", .{ p_name, p_type });
-                }
-
-                const ret_zig = try mapCTypeAlloc(gpa, ret_c, .return_type);
-                const params_owned = try param_buf.toOwnedSlice();
-                const owned_name = try gpa.dupe(u8, flat_name);
-
-                try seen_names.put(owned_name, {});
-                try flat_fns.append(gpa, .{
-                    .name = owned_name,
-                    .params = params_owned,
-                    .ret = ret_zig,
-                });
-            }
+    if (getArray(root, "structs")) |structs| {
+        for (structs) |item| {
+            if (item != .object) continue;
+            const raw_struct_name = getString(item.object, "struct") orelse continue;
+            const methods = getArray(item.object, "methods") orelse continue;
+            const struct_name = try sanitizeScopedName(gpa, raw_struct_name);
+            defer gpa.free(struct_name);
+            try appendFlatMethods(gpa, struct_name, methods, &seen_names, &flat_fns);
         }
     }
 

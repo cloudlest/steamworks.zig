@@ -77,8 +77,10 @@ pub fn build(b: *std.Build) void {
                 .root_module = ex_mod,
                 .use_llvm = use_llvm,
             });
-            if (sdk_path) |sdk_root| {
-                linkSteamRedist(b, ex_exe, sdk_root, target.result);
+            if (!dynamic_load) {
+                if (sdk_path) |sdk_root| {
+                    linkSteamRedist(b, ex_exe, sdk_root, target.result);
+                }
             }
             examples_step.dependOn(&ex_exe.step);
         } else {
