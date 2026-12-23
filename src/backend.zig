@@ -86,7 +86,7 @@ pub const Backend = struct {
 };
 
 fn FieldFnType(comptime field_name: []const u8) type {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(500_000);
     const info = @typeInfo(raw.VTable).@"struct";
     inline for (info.field_names, info.field_types) |name, field_type| {
         if (std.mem.eql(u8, name, field_name)) {
@@ -106,7 +106,7 @@ fn defaultLibraryName() []const u8 {
 }
 
 fn populateVTableFromDynLib(lib: *std.DynLib, vtable: *raw.VTable) DynLibError!void {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(500_000);
     const info = @typeInfo(raw.VTable).@"struct";
 
     inline for (info.field_names, info.field_types) |field_name, field_type| {

@@ -265,6 +265,23 @@ pub const ListenSocket = enum(u32) {
     }
 };
 
+pub const PollGroup = enum(u32) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u32) PollGroup {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: PollGroup) u32 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: PollGroup) bool {
+        return self != .invalid;
+    }
+};
+
 pub const InputHandle = enum(u64) {
     invalid = 0,
     _,
@@ -350,6 +367,91 @@ pub const UgcQueryHandle = enum(u64) {
     }
 };
 
+pub const UgcUpdateHandle = enum(u64) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u64) UgcUpdateHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: UgcUpdateHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: UgcUpdateHandle) bool {
+        return self != .invalid;
+    }
+};
+
+pub const UgcHandle = enum(u64) {
+    invalid = 0xFFFF_FFFF_FFFF_FFFF,
+    _,
+
+    pub fn fromInt(value: u64) UgcHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: UgcHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: UgcHandle) bool {
+        return self != .invalid;
+    }
+};
+
+pub const LeaderboardHandle = enum(u64) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u64) LeaderboardHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: LeaderboardHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: LeaderboardHandle) bool {
+        return self != .invalid;
+    }
+};
+
+pub const LeaderboardEntriesHandle = enum(u64) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u64) LeaderboardEntriesHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: LeaderboardEntriesHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: LeaderboardEntriesHandle) bool {
+        return self != .invalid;
+    }
+};
+
+pub const ImageHandle = enum(i32) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: i32) ImageHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: ImageHandle) i32 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: ImageHandle) bool {
+        return @backingInt(self) > 0;
+    }
+};
+
 pub const ScreenshotHandle = enum(u32) {
     invalid = 0,
     _,
@@ -363,6 +465,23 @@ pub const ScreenshotHandle = enum(u32) {
     }
 
     pub fn isValid(self: ScreenshotHandle) bool {
+        return self != .invalid;
+    }
+};
+
+pub const TimelineEventHandle = enum(u64) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u64) TimelineEventHandle {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: TimelineEventHandle) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: TimelineEventHandle) bool {
         return self != .invalid;
     }
 };
@@ -414,6 +533,23 @@ pub const ItemDefId = enum(i32) {
     }
 
     pub fn isValid(self: ItemDefId) bool {
+        return self != .invalid;
+    }
+};
+
+pub const ItemInstanceId = enum(u64) {
+    invalid = 0,
+    _,
+
+    pub fn fromInt(value: u64) ItemInstanceId {
+        return @fromBackingInt(@intCast(value));
+    }
+
+    pub fn toInt(self: ItemInstanceId) u64 {
+        return @backingInt(self);
+    }
+
+    pub fn isValid(self: ItemInstanceId) bool {
         return self != .invalid;
     }
 };

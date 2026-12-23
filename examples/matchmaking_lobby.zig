@@ -25,7 +25,7 @@ pub fn main() !void {
     defer client.deinit();
 
     const matchmaking = client.matchmaking();
-    const create_call = matchmaking.createLobby(.k_ELobbyTypePublic, 4);
+    const create_call = try matchmaking.createLobby(.k_ELobbyTypePublic, 4);
 
     var tracker = steam.FixedCallTracker(8).init();
     var state: LobbyState = .{};

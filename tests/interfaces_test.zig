@@ -785,7 +785,7 @@ test "Tier 1 interfaces: User, Friends, UserStats, Apps, RemoteStorage, Utils" {
     try std.testing.expect(MockState.stats_stored);
     try stats.clearAchievement("FIRST_WIN");
     try std.testing.expect(!(try stats.getAchievement("FIRST_WIN")));
-    const stats_call = stats.requestUserStats(user.getSteamId());
+    const stats_call = try stats.requestUserStats(user.getSteamId());
     try std.testing.expectEqual(@as(u64, 8080), stats_call.toInt());
 
     // Apps
@@ -808,7 +808,7 @@ test "Tier 1 interfaces: User, Friends, UserStats, Apps, RemoteStorage, Utils" {
     const rs = client.remoteStorage();
     try rs.fileWrite("save.dat", "hello-cloud");
     try std.testing.expect(rs.fileExists("save.dat"));
-    try std.testing.expectEqual(@as(?usize, 11), rs.getFileSize("save.dat"));
+    try std.testing.expectEqual(@as(usize, 11), rs.getFileSize("save.dat"));
 
     var small_rs_buf: [4]u8 = undefined;
     try std.testing.expectError(error.BufferTooSmall, rs.fileRead("save.dat", &small_rs_buf));
@@ -833,8 +833,8 @@ test "Tier 1 interfaces: User, Friends, UserStats, Apps, RemoteStorage, Utils" {
     const utils = client.utils();
     try std.testing.expectEqual(@as(u32, 480), utils.getAppId().toInt());
     try std.testing.expectEqualStrings("DE", utils.getIpCountry());
-    try std.testing.expect(utils.isRunningOnSteamDeck());
-    try std.testing.expect(utils.showGamepadTextInput(.{ .description = "Enter name" }));
+    try std.testing.expect(utils.isSteamRunningOnSteamDeck());
+    try utils.showGamepadTextInput(.k_EGamepadTextInputModeNormal, .k_EGamepadTextInputLineModeSingleLine, "Enter name", 64, null);
 
     var text_buf: [32]u8 = undefined;
     const entered = try utils.getEnteredGamepadTextInput(&text_buf);
@@ -855,12 +855,12 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
 
     // Matchmaking
     const mm = client.matchmaking();
-    const create_call = mm.createLobby(.k_ELobbyTypePublic, 4);
+    const create_call = try mm.createLobby(.k_ELobbyTypePublic, 4);
     try std.testing.expectEqual(@as(u64, 5130), create_call.toInt());
     try std.testing.expectEqual(raw.LobbyCreated_t.callback_id, @TypeOf(create_call).callback_id);
 
     const lobby_id = steam.LobbyId.fromInt(900001);
-    const join_call = mm.joinLobby(lobby_id);
+    const join_call = try mm.joinLobby(lobby_id);
     try std.testing.expectEqual(@as(u64, 5040), join_call.toInt());
     try mm.setLobbyData(lobby_id, "map", "arena");
     try std.testing.expectEqualStrings("arena", mm.getLobbyData(lobby_id, "map"));
@@ -879,9 +879,9 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
     try sockets.acceptConnection(conn);
     const msg_num = try sockets.sendMessageToConnection(conn, "ping", 0);
     try std.testing.expectEqual(@as(i64, 999), msg_num);
-    try std.testing.expectEqual(@as(c_int, 3), sockets.getConnectionInfo(conn).?.m_eState);
-    try std.testing.expect(sockets.closeConnection(conn, 0, "done", false));
-    try std.testing.expect(sockets.closeListenSocket(listen));
+    try std.testing.expectEqual(@as(c_int, 3), (try sockets.getConnectionInfo(conn)).m_eState);
+    try sockets.closeConnection(conn, 0, "done", false);
+    try sockets.closeListenSocket(listen);
 
     const net_utils = client.networkingUtils();
     net_utils.initRelayNetworkAccess();
@@ -904,14 +904,14 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
     try std.testing.expect(input.getDigitalActionData(controllers[0], dig_h).bState);
     const ana_h = input.getAnalogActionHandle("Move");
     try std.testing.expectApproxEqAbs(@as(f32, 0.5), input.getAnalogActionData(controllers[0], ana_h).x, 0.001);
-    try std.testing.expect(input.shutdown());
+    try input.shutdown();
 
     // UGC
     const ugc = client.ugc();
-    const query = ugc.createQueryAllRequestPage(.k_EUGCQuery_RankedByVote, .k_EUGCMatchingUGCType_Items, .fromInt(480), .fromInt(480), 1);
-    const query_call = ugc.sendQueryRequest(query);
+    const query = try ugc.createQueryAllUgcRequestPage(.k_EUGCQuery_RankedByVote, .k_EUGCMatchingUGCType_Items, .fromInt(480), .fromInt(480), 1);
+    const query_call = try ugc.sendQueryUgcRequest(query);
     try std.testing.expectEqual(@as(u64, 7002), query_call.toInt());
-    try std.testing.expect(ugc.releaseQueryRequest(query));
+    try ugc.releaseQueryUgcRequest(query);
     const sub_items = try ugc.getSubscribedItemsAlloc(allocator);
     defer allocator.free(sub_items);
     try std.testing.expectEqual(@as(usize, 2), sub_items.len);
@@ -928,15 +928,18 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
 
     // Timeline
     const tl = client.timeline();
-    tl.setTooltip("Boss fight", 0.0);
-    tl.setGameMode(.k_ETimelineGameMode_Playing);
-    const event_id = tl.addInstantaneousEvent(.{
-        .title = "Victory",
-        .description = "Defeated boss",
-        .icon = "steam_trophy",
-    });
-    try std.testing.expectEqual(@as(u64, 888), event_id);
-    tl.clearTooltip(0.0);
+    tl.setTimelineTooltip("Boss fight", 0.0);
+    tl.setTimelineGameMode(.k_ETimelineGameMode_Playing);
+    const event_id = try tl.addInstantaneousTimelineEvent(
+        "Victory",
+        "Defeated boss",
+        "steam_trophy",
+        10,
+        0.0,
+        .k_ETimelineEventClipPriority_Standard,
+    );
+    try std.testing.expectEqual(@as(u64, 888), event_id.toInt());
+    tl.clearTimelineTooltip(0.0);
 
     // RemotePlay
     const rp = client.remotePlay();
@@ -957,4 +960,273 @@ test "Tier 2 interfaces: Matchmaking, Networking, Input, UGC, Screenshots, Timel
     try std.testing.expectEqual(@as(usize, 3), defs.len);
     try std.testing.expectEqual(@as(i32, 200), defs[1].toInt());
     inv.destroyResult(inv_res);
+}
+
+test "Full-coverage API surface across all 15 interfaces" {
+    const allocator = std.testing.allocator;
+    const Mocks = struct {
+        fn getWebAuth(_: *raw.ISteamUser, _: ?[*:0]const u8) callconv(.c) raw.HAuthTicket {
+            return 321;
+        }
+        fn beginAuth(_: *raw.ISteamUser, _: ?*const anyopaque, _: c_int, _: raw.CSteamID) callconv(.c) raw.EBeginAuthSessionResult {
+            return .k_EBeginAuthSessionResultOK;
+        }
+        fn voiceRate(_: *raw.ISteamUser) callconv(.c) u32 {
+            return 24000;
+        }
+        fn getAvatar(_: *raw.ISteamFriends, _: raw.CSteamID) callconv(.c) c_int {
+            return 7;
+        }
+        fn findLb(_: *raw.ISteamUserStats, _: ?[*:0]const u8) callconv(.c) raw.SteamAPICall_t {
+            return 9001;
+        }
+        fn uploadScore(
+            _: *raw.ISteamUserStats,
+            _: raw.SteamLeaderboard_t,
+            _: raw.ELeaderboardUploadScoreMethod,
+            _: c_int,
+            _: ?*const c_int,
+            _: c_int,
+        ) callconv(.c) raw.SteamAPICall_t {
+            return 9002;
+        }
+        fn getBetaName(_: *raw.ISteamApps, buf: ?[*:0]u8, len: c_int) callconv(.c) bool {
+            const name = "public-beta";
+            if (len <= name.len) return false;
+            const dst = buf.?[0..@intCast(len)];
+            @memcpy(dst[0..name.len], name);
+            dst[name.len] = 0;
+            return true;
+        }
+        fn getQuota(_: *raw.ISteamRemoteStorage, total: ?*u64, avail: ?*u64) callconv(.c) bool {
+            total.?.* = 100_000;
+            avail.?.* = 80_000;
+            return true;
+        }
+        fn getImageSize(_: *raw.ISteamUtils, _: c_int, w: ?*u32, h: ?*u32) callconv(.c) bool {
+            w.?.* = 2;
+            h.?.* = 2;
+            return true;
+        }
+        fn getImageRgba(_: *raw.ISteamUtils, _: c_int, dest: ?[*]u8, len: c_int) callconv(.c) bool {
+            if (len < 16) return false;
+            @memset(@as([*]u8, @ptrCast(dest.?))[0..16], 0xAA);
+            return true;
+        }
+        fn filterText(
+            _: *raw.ISteamUtils,
+            _: raw.ETextFilteringContext,
+            _: raw.CSteamID,
+            _: ?[*:0]const u8,
+            out_buf: ?[*:0]u8,
+            out_len: u32,
+        ) callconv(.c) c_int {
+            const clean = "hello";
+            if (out_len <= clean.len) return -1;
+            const dst = out_buf.?[0..out_len];
+            @memcpy(dst[0..clean.len], clean);
+            dst[clean.len] = 0;
+            return 0;
+        }
+        fn reqLobbyList(_: *raw.ISteamMatchmaking) callconv(.c) raw.SteamAPICall_t {
+            return 5100;
+        }
+        fn sendLobbyChat(_: *raw.ISteamMatchmaking, _: raw.CSteamID, _: ?*const anyopaque, _: c_int) callconv(.c) bool {
+            return true;
+        }
+        fn createPollGroup(_: *raw.ISteamNetworkingSockets) callconv(.c) raw.HSteamNetPollGroup {
+            return 42;
+        }
+        fn getFakeIp(_: *raw.ISteamNetworkingSockets, _: c_int, info: ?*raw.SteamNetworkingFakeIPResult_t) callconv(.c) void {
+            info.?.* = std.mem.zeroes(raw.SteamNetworkingFakeIPResult_t);
+            info.?.m_eResult = .k_EResultOK;
+            info.?.m_unIP = 0xA9FE0102;
+            info.?.m_identity.m_eType = 16;
+            info.?.m_identity.m_cbSize = 8;
+        }
+        fn getAuthStatus(_: *raw.ISteamNetworkingSockets, details: ?*raw.SteamNetAuthenticationStatus_t) callconv(.c) raw.ESteamNetworkingAvailability {
+            details.?.* = std.mem.zeroes(raw.SteamNetAuthenticationStatus_t);
+            details.?.m_eAvail = .k_ESteamNetworkingAvailability_Current;
+            return .k_ESteamNetworkingAvailability_Current;
+        }
+        fn getIdentity(_: *raw.ISteamNetworkingSockets, id: ?*raw.SteamNetworkingIdentity) callconv(.c) bool {
+            id.?.* = std.mem.zeroes(raw.SteamNetworkingIdentity);
+            id.?.m_eType = 16;
+            id.?.m_cbSize = 8;
+            return true;
+        }
+        fn getRelayStatus(_: *raw.ISteamNetworkingUtils, details: ?*raw.SteamRelayNetworkStatus_t) callconv(.c) raw.ESteamNetworkingAvailability {
+            details.?.* = std.mem.zeroes(raw.SteamRelayNetworkStatus_t);
+            details.?.m_eAvail = .k_ESteamNetworkingAvailability_Current;
+            return .k_ESteamNetworkingAvailability_Current;
+        }
+        fn getMotion(_: *raw.ISteamInput, _: raw.InputHandle_t) callconv(.c) raw.InputMotionData_t {
+            var m = std.mem.zeroes(raw.InputMotionData_t);
+            m.rotQuatW = 1.0;
+            return m;
+        }
+        fn createItem(_: *raw.ISteamUGC, _: raw.AppId_t, _: raw.EWorkshopFileType) callconv(.c) raw.SteamAPICall_t {
+            return 3403;
+        }
+        fn addVrShot(_: *raw.ISteamScreenshots, _: raw.EVRScreenshotType, _: ?[*:0]const u8, _: ?[*:0]const u8) callconv(.c) raw.ScreenshotHandle {
+            return 99;
+        }
+        fn startRangeEvent(
+            _: *raw.ISteamTimeline,
+            _: ?[*:0]const u8,
+            _: ?[*:0]const u8,
+            _: ?[*:0]const u8,
+            _: u32,
+            _: f32,
+            _: raw.ETimelineEventClipPriority,
+        ) callconv(.c) raw.TimelineEventHandle_t {
+            return 777;
+        }
+        fn getRpRes(_: *raw.ISteamRemotePlay, _: raw.RemotePlaySessionID_t, x: ?*c_int, y: ?*c_int) callconv(.c) bool {
+            x.?.* = 1920;
+            y.?.* = 1080;
+            return true;
+        }
+        fn reqPrices(_: *raw.ISteamInventory) callconv(.c) raw.SteamAPICall_t {
+            return 4705;
+        }
+        fn getPrice(_: *raw.ISteamInventory, _: raw.SteamItemDef_t, cur: ?*u64, base: ?*u64) callconv(.c) bool {
+            cur.?.* = 499;
+            base.?.* = 999;
+            return true;
+        }
+    };
+
+    MockState.reset();
+    var vtable = MockState.backend().vtable;
+    vtable.SteamAPI_ISteamUser_GetAuthTicketForWebApi = &Mocks.getWebAuth;
+    vtable.SteamAPI_ISteamUser_BeginAuthSession = &Mocks.beginAuth;
+    vtable.SteamAPI_ISteamUser_GetVoiceOptimalSampleRate = &Mocks.voiceRate;
+    vtable.SteamAPI_ISteamFriends_GetSmallFriendAvatar = &Mocks.getAvatar;
+    vtable.SteamAPI_ISteamUserStats_FindLeaderboard = &Mocks.findLb;
+    vtable.SteamAPI_ISteamUserStats_UploadLeaderboardScore = &Mocks.uploadScore;
+    vtable.SteamAPI_ISteamApps_GetCurrentBetaName = &Mocks.getBetaName;
+    vtable.SteamAPI_ISteamRemoteStorage_GetQuota = &Mocks.getQuota;
+    vtable.SteamAPI_ISteamUtils_GetImageSize = &Mocks.getImageSize;
+    vtable.SteamAPI_ISteamUtils_GetImageRGBA = &Mocks.getImageRgba;
+    vtable.SteamAPI_ISteamUtils_FilterText = &Mocks.filterText;
+    vtable.SteamAPI_ISteamMatchmaking_RequestLobbyList = &Mocks.reqLobbyList;
+    vtable.SteamAPI_ISteamMatchmaking_SendLobbyChatMsg = &Mocks.sendLobbyChat;
+    vtable.SteamAPI_ISteamNetworkingSockets_CreatePollGroup = &Mocks.createPollGroup;
+    vtable.SteamAPI_ISteamNetworkingSockets_GetFakeIP = &Mocks.getFakeIp;
+    vtable.SteamAPI_ISteamNetworkingSockets_GetAuthenticationStatus = &Mocks.getAuthStatus;
+    vtable.SteamAPI_ISteamNetworkingSockets_GetIdentity = &Mocks.getIdentity;
+    vtable.SteamAPI_ISteamNetworkingUtils_GetRelayNetworkStatus = &Mocks.getRelayStatus;
+    vtable.SteamAPI_ISteamInput_GetMotionData = &Mocks.getMotion;
+    vtable.SteamAPI_ISteamUGC_CreateItem = &Mocks.createItem;
+    vtable.SteamAPI_ISteamScreenshots_AddVRScreenshotToLibrary = &Mocks.addVrShot;
+    vtable.SteamAPI_ISteamTimeline_StartRangeTimelineEvent = &Mocks.startRangeEvent;
+    vtable.SteamAPI_ISteamRemotePlay_BGetSessionClientResolution = &Mocks.getRpRes;
+    vtable.SteamAPI_ISteamInventory_RequestPrices = &Mocks.reqPrices;
+    vtable.SteamAPI_ISteamInventory_GetItemPrice = &Mocks.getPrice;
+
+    const backend = steam.Backend.fromVTable(vtable);
+    var client = try steam.Client.init(.{ .backend = &backend });
+    defer client.deinit();
+
+    // User expanded
+    try std.testing.expectEqual(@as(u32, 321), (try client.user().getAuthTicketForWebApi("service")).toInt());
+    try std.testing.expectEqual(raw.EBeginAuthSessionResult.k_EBeginAuthSessionResultOK, try client.user().beginAuthSession("tok", client.user().getSteamId()));
+    try std.testing.expectEqual(@as(u32, 24000), client.user().getVoiceOptimalSampleRate());
+
+    // Friends expanded
+    try std.testing.expectEqual(@as(i32, 7), client.friends().getSmallFriendAvatar(client.user().getSteamId()).toInt());
+
+    // UserStats expanded
+    try std.testing.expectEqual(@as(u64, 9001), (try client.userStats().findLeaderboard("HighScores")).toInt());
+    try std.testing.expectEqual(@as(u64, 9002), (try client.userStats().uploadLeaderboardScore(.fromInt(1), .k_ELeaderboardUploadScoreMethodKeepBest, 500, &.{ 1, 2 })).toInt());
+
+    // Apps expanded
+    var beta_buf: [32]u8 = undefined;
+    try std.testing.expectEqualStrings("public-beta", (try client.apps().getCurrentBetaName(&beta_buf)).?);
+
+    // RemoteStorage expanded
+    const quota = try client.remoteStorage().getQuota();
+    try std.testing.expectEqual(@as(u64, 100_000), quota.total_bytes);
+    try std.testing.expectEqual(@as(u64, 80_000), quota.available_bytes);
+
+    // Utils expanded
+    const rgba = try client.utils().getImageRgbaAlloc(allocator, .fromInt(7));
+    defer allocator.free(rgba);
+    try std.testing.expectEqual(@as(usize, 16), rgba.len);
+    var filter_buf: [32]u8 = undefined;
+    try std.testing.expectEqualStrings("hello", try client.utils().filterText(.k_ETextFilteringContextChat, client.user().getSteamId(), "hello", &filter_buf));
+
+    // Matchmaking expanded
+    try std.testing.expectEqual(@as(u64, 5100), (try client.matchmaking().requestLobbyList()).toInt());
+    try client.matchmaking().sendLobbyChatMsg(.fromInt(900001), "hi");
+
+    // NetworkingSockets expanded
+    const sockets = client.networkingSockets();
+    try std.testing.expectEqual(@as(u32, 42), (try sockets.createPollGroup()).toInt());
+    const fake_ip = try sockets.getFakeIp(0);
+    try std.testing.expectEqual(@as(u32, 0xA9FE0102), fake_ip.m_unIP);
+    try std.testing.expect(steam.interfaces.NetworkingSockets.identityEql(&fake_ip.m_identity, &fake_ip.m_identity));
+    const auth_status = try sockets.getAuthenticationStatus();
+    try std.testing.expectEqual(raw.ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Current, auth_status.availability);
+    const local_id = try sockets.getIdentity();
+    try std.testing.expect(steam.interfaces.NetworkingSockets.identityEql(&local_id, &fake_ip.m_identity));
+
+    // NetworkingUtils expanded
+    const relay = try client.networkingUtils().getRelayNetworkStatus();
+    try std.testing.expectEqual(raw.ESteamNetworkingAvailability.k_ESteamNetworkingAvailability_Current, relay.availability);
+
+    // Input expanded
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), client.input().getMotionData(.fromInt(1)).rotQuatW, 0.001);
+
+    // UGC expanded
+    try std.testing.expectEqual(@as(u64, 3403), (try client.ugc().createItem(.fromInt(480), .k_EWorkshopFileTypeCommunity)).toInt());
+
+    // Screenshots expanded
+    try std.testing.expectEqual(@as(u32, 99), (try client.screenshots().addVrScreenshotToLibrary(.k_EVRScreenshotType_Stereo, "a.png", "b.png")).toInt());
+
+    // Timeline expanded
+    try std.testing.expectEqual(@as(u64, 777), (try client.timeline().startRangeTimelineEvent("Match", "Ranked", "icon", 1, 0.0, .k_ETimelineEventClipPriority_Standard)).toInt());
+
+    // RemotePlay expanded
+    const res = client.remotePlay().getSessionClientResolution(.fromInt(1)).?;
+    try std.testing.expectEqual(@as(i32, 1920), res.width);
+    try std.testing.expectEqual(@as(i32, 1080), res.height);
+
+    // Inventory expanded
+    try std.testing.expectEqual(@as(u64, 4705), (try client.inventory().requestPrices()).toInt());
+    const price = try client.inventory().getItemPrice(.fromInt(100));
+    try std.testing.expectEqual(@as(u64, 499), price.current_price);
+    try std.testing.expectEqual(@as(u64, 999), price.base_price);
+}
+
+test "All public methods across all 15 interface wrappers compile cleanly" {
+    const ifaces = [_]type{
+        steam.interfaces.User,
+        steam.interfaces.Friends,
+        steam.interfaces.UserStats,
+        steam.interfaces.Apps,
+        steam.interfaces.RemoteStorage,
+        steam.interfaces.Utils,
+        steam.interfaces.Matchmaking,
+        steam.interfaces.NetworkingSockets,
+        steam.interfaces.NetworkingUtils,
+        steam.interfaces.Input,
+        steam.interfaces.UGC,
+        steam.interfaces.Screenshots,
+        steam.interfaces.Timeline,
+        steam.interfaces.RemotePlay,
+        steam.interfaces.Inventory,
+    };
+    comptime var total_methods: usize = 0;
+    inline for (ifaces) |Iface| {
+        inline for (@typeInfo(Iface).@"struct".decl_names) |decl_name| {
+            const d = @field(Iface, decl_name);
+            _ = &d;
+            if (@typeInfo(@TypeOf(d)) == .@"fn") {
+                total_methods += 1;
+            }
+        }
+    }
+    try std.testing.expect(total_methods >= 380);
 }
